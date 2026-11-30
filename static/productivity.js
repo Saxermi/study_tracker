@@ -144,17 +144,7 @@
       if(!button)return;
       const action=button.dataset.productivityTimerAction;
       if(action==='finish'){
-        if(!state.active_timer?.task_id){toast('Zum Abschließen muss eine Aufgabe ausgewählt sein.',true);return;}
-        if(!(await saveResume(true)))return;
-        const finishedId=state.active_timer.task_id;
-        const stopped=await mutate('/api/timer/stop','POST',{complete_task:true});
-        if(stopped){
-          toast('Aufgabe abgeschlossen und Session gespeichert.');
-          pendingFinishedReviewId=finishedId;
-          if(typeof openTaskReview==='function'&&state.tasks.some(t=>t.id===finishedId))
-            openTaskReview(finishedId);
-          else {pendingFinishedReviewId=null;showNextSuggestion(finishedId)}
-        }
+        await finishFocusedTask();
       }else{
         if(action==='stop' && !(await saveResume(true)))return;
         await timerAction(action);
@@ -257,6 +247,19 @@
       body[key]=$p('#productivity-'+(key==='if_then'?'if-then':key)).value;
     const result=await mutate('/api/productivity/weekly-review','PATCH',body);
     if(result){$p('#productivity-review-dialog').close();toast('Wochenreview gespeichert.');}
+  }
+  async function finishFocusedTask(){
+    if(!state?.active_timer?.task_id){toast('Zum Abschließen muss eine Aufgabe ausgewählt sein.',true);return false}
+    if(!(await saveResume(true)))return false;
+    const finishedId=state.active_timer.task_id;
+    const stopped=await mutate('/api/timer/stop','POST',{complete_task:true});
+    if(!stopped)return false;
+    toast('Aufgabe abgeschlossen und Session gespeichert.');
+    pendingFinishedReviewId=finishedId;
+    if(typeof openTaskReview==='function'&&state.tasks.some(t=>t.id===finishedId))
+      openTaskReview(finishedId);
+    else {pendingFinishedReviewId=null;showNextSuggestion(finishedId)}
+    return true;
   }
   function renderFocus(){
     const overlay=$p('#productivity-focus-overlay');
