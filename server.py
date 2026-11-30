@@ -500,7 +500,7 @@ def public_user(u):
 
 
 def sign_in(username, password):
-    if not isinstance(username, str) or not isinstance(password, str):
+    if not isinstance(username, str) or (password is not None and not isinstance(password, str)):
         err("Benutzername oder Passwort falsch.", 401)
     a = accounts()
     u = next((u for u in a["users"] if u["username"] == username.strip().lower()), None)
@@ -511,6 +511,8 @@ def sign_in(username, password):
     # Passwordless is explicitly opted into by this account, not a server-wide
     # default. Existing accounts without this key always require a password.
     if not u.get("passwordless", False):
+        if not isinstance(password, str):
+            err("Benutzername oder Passwort falsch.", 401)
         digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(u["salt"]), int(u.get("iterations", ITERATIONS)))
         if not hmac.compare_digest(digest, bytes.fromhex(u["password_hash"])):
             err("Benutzername oder Passwort falsch.", 401)
