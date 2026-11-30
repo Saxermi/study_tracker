@@ -495,7 +495,8 @@ def create_user(body, first=False):
 
 
 def public_user(u):
-    return {k: u[k] for k in ("id", "username", "display_name", "role")}
+    return {**{k: u[k] for k in ("id", "username", "display_name", "role")},
+            "password_required": not u.get("passwordless", False)}
 
 
 def sign_in(username, password):
@@ -507,13 +508,57 @@ def sign_in(username, password):
         # Timing padding for nonexistent accounts; no password hash leaks.
         hashlib.pbkdf2_hmac("sha256", b"invalid", b"0" * 24, ITERATIONS)
         err("Benutzername oder Passwort falsch.", 401)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(u["salt"]), int(u.get("iterations", ITERATIONS)))
-    if not hmac.compare_digest(digest, bytes.fromhex(u["password_hash"])):
-        err("Benutzername oder Passwort falsch.", 401)
+    # Passwordless is explicitly opted into by this account, not a server-wide
+    # default. Existing accounts without this key always require a password.
+    if not u.get("passwordless", False):
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(u["salt"]), int(u.get("iterations", ITERATIONS)))
+        if not hmac.compare_digest(digest, bytes.fromhex(u["password_hash"])):
+            err("Benutzername oder Passwort falsch.", 401)
     token = secrets.token_urlsafe(36)
     with LOCK:
         SESSIONS[token] = u["id"]
     return public_user(u), token
+
+
+def configure_account_password(user_id, body, current_token=None):
+    """Toggle only the authenticated account; no profile or session data changes.
+
+    Disabling requires the current password. Re-enabling requires a new strong
+    password, and other sessions for this user are revoked on re-enable.
+    """
+    if not isinstance(body, dict) or set(body) - {"password_required", "current_password", "new_password"}:
+        err("Ungültige Passwort-Einstellungen.")
+    required = body.get("password_required")
+    if not isinstance(required, bool):
+        err("password_required muss true oder false sein.")
+    with LOCK:
+        a = accounts()
+        record = next((u for u in a["users"] if u["id"] == user_id), None)
+        if record is None:
+            err("Konto nicht gefunden.", 404)
+        currently_required = not record.get("passwordless", False)
+        if required == currently_required:
+            return public_user(record)
+        if not required:
+            password = body.get("current_password")
+            if not isinstance(password, str):
+                err("Aktuelles Passwort erforderlich.", 403)
+            digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(record["salt"]),
+                                         int(record.get("iterations", ITERATIONS)))
+            if not hmac.compare_digest(digest, bytes.fromhex(record["password_hash"])):
+                err("Aktuelles Passwort falsch.", 403)
+            record["passwordless"] = True
+        else:
+            password = validate_password(body.get("new_password"))
+            salt, digest = hash_password(password)
+            record.update({"salt": salt, "password_hash": digest, "iterations": ITERATIONS,
+                           "passwordless": False})
+        atomic(accounts_path(), a)
+        if required:
+            for token, uid_ in list(SESSIONS.items()):
+                if uid_ == user_id and token != current_token:
+                    SESSIONS.pop(token, None)
+        return public_user(record)
 
 
 def account_by_id(user_id):
@@ -1419,6 +1464,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/login" and method == "POST":
                 user, token = sign_in(body.get("username"), body.get("password"))
                 return self.json_response(200, {"user": user}, {"Set-Cookie": f"studytracker_session={token}; HttpOnly; SameSite=Strict; Path=/"})
+            if path == "/api/auth/password" and method == "PATCH":
+                user = self.get_user(True)
+                cookie = SimpleCookie()
+                cookie.load(self.headers.get("Cookie", ""))
+                token = cookie.get("studytracker_session")
+                result = configure_account_password(user["id"], body, token.value if token else None)
+                return self.json_response(200, {"user": result})
             if path == "/api/auth/logout" and method == "POST":
                 cookie = SimpleCookie()
                 cookie.load(self.headers.get("Cookie", ""))
