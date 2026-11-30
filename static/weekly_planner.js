@@ -164,6 +164,15 @@
       if(result)toast('Vorlesungsanwesenheit gespeichert.');
     });
   }
+  const LOTR_THEATRICAL_TRILOGY_MINUTES=558; // Approximate 9 h 18 min, three theatrical films.
+  function focusFilmComparison(seconds, language='de'){
+    const minutes=Math.max(0,Number(seconds)||0)/60;
+    const equivalent=minutes/LOTR_THEATRICAL_TRILOGY_MINUTES;
+    const formatted=equivalent.toLocaleString(language==='en'?'en-GB':'de-CH',{minimumFractionDigits:1,maximumFractionDigits:1});
+    return language==='en'
+      ? 'Your recorded focus time could have played The Lord of the Rings theatrical trilogy about '+formatted+' times (approx. 9 h 18 min per trilogy).'
+      : 'In deiner erfassten Fokuszeit hättest du die Herr-der-Ringe-Kinotrilogie etwa '+formatted+'-mal schauen können (ca. 9 h 18 min pro Trilogie).';
+  }
   function renderAccomplishments(){
     const root=$w('#accomplishments-root');
     if(!root||!state)return;
@@ -175,6 +184,13 @@
     const goals=new Set(state.productivity?.weekly_plans?.[week]?.outcome_ids||[]);
     visible.sort((a,b)=>Number(goals.has(b.id))-Number(goals.has(a.id))||new Date(b.completed_at)-new Date(a.completed_at));
     const subjects=state.subjects;
+    const start=doneRange==='all'?null:midday(end);
+    if(start)start.setHours(0,0,0,0);
+    const recorded= start ? StudyTime.completedInWindow(state.sessions,start.getTime(),Date.now()) : state.sessions;
+    const focusedSeconds=recorded.reduce((sum,s)=>sum+(Number(s.duration_seconds)||0),0);
+    const focusComparison=focusedSeconds>0?'<div class="accomplishment-fun panel"><strong>'+
+      (StudyI18n.language==='en'?'A different kind of marathon':'Dein Lernmarathon')+
+      '</strong><p>'+h(focusFilmComparison(focusedSeconds,StudyI18n.language))+'</p></div>':'';
     const cards=visible.slice(0,80).map(t=>{
       const sub=subjects.find(s=>s.id===t.subject_id);
       const used=secondsByTask(t.id);
@@ -184,6 +200,7 @@
     root.innerHTML='<section class="panel accomplishments-intro"><div><span class="eyebrow">DEINE ERGEBNISSE</span><h3>'+visible.length+' abgeschlossene Ergebnisse</h3>'+
       '<p class="inside-hint">Abschlüsse werden aus deinen existierenden Aufgaben automatisch übernommen. Erledigte Unteraufgaben zählen nicht zusätzlich, wenn ihre Hauptaufgabe ebenfalls abgeschlossen ist.</p></div>'+
       '<div class="accomplishment-filters">'+[['week','Diese Woche'],['month','30 Tage'],['all','Alle']].map(([key,label])=>'<button type="button" class="btn '+(doneRange===key?'primary':'outline')+'" data-done-range="'+key+'">'+label+'</button>').join('')+'</div></section>'+
+      focusComparison+
       '<div class="accomplishment-list">'+(cards||'<div class="panel today-empty">Noch keine abgeschlossenen Ergebnisse im ausgewählten Zeitraum.</div>')+'</div>';
   }
   function bindAccomplishments(){
@@ -212,6 +229,6 @@
       if(force||Date.now()-lastAttendanceCheck>=60000)renderAttendance();
     };
   }
-  if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures};
+  if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures,focusFilmComparison};
   if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',init);
 })();

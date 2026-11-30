@@ -27,9 +27,14 @@
     return {known, unknown};
   }
   let draftTask = null, draftNote = '';
+  let pendingFinishedReviewId = null;
   let shellReady = false;
   let displayedDay = null;
-  const openTasks = () => (state?.tasks || []).filter(t=>t.status!=='done');
+  function eligibleTodayPriorityTasks(tasks,today=localDay(new Date())){
+    const pinned=new Set(tasks.filter(t=>t.planned_for&&t.planned_for<=today).map(t=>t.id));
+    return tasks.filter(t=>t.status!=='done'&&(pinned.has(t.id)||(t.parent_id&&pinned.has(t.parent_id))));
+  }
+  const openTasks = () => eligibleTodayPriorityTasks(state?.tasks||[]);
   function ensureShell() {
     if(shellReady) return;
     const today = $p('#page-today');
@@ -40,7 +45,7 @@
     panel.innerHTML = `
       <div class="productivity-plan-heading">
         <div><span class="eyebrow">BEWUSST PLANEN</span><h3>Deine drei Tagesprioritäten</h3>
-        <p class="inside-hint">Optional, getrennt von den bisherigen „Für heute“-Markierungen. Keine automatische Übernahme am nächsten Tag.</p></div>
+        <p class="inside-hint">Wähle bis zu drei Prioritäten aus deinen bereits für heute markierten Aufgaben. Unerledigte Heute-Aufgaben bleiben nach Mitternacht sichtbar.</p></div>
         <button type="button" class="btn outline" id="productivity-review-open">Wochenreview</button>
       </div>
       <form id="productivity-plan-form">
@@ -143,13 +148,25 @@
         if(!(await saveResume(true)))return;
         const finishedId=state.active_timer.task_id;
         const stopped=await mutate('/api/timer/stop','POST',{complete_task:true});
-        if(stopped){toast('Aufgabe abgeschlossen und Session gespeichert.');showNextSuggestion(finishedId);}
+        if(stopped){
+          toast('Aufgabe abgeschlossen und Session gespeichert.');
+          pendingFinishedReviewId=finishedId;
+          if(typeof openTaskReview==='function'&&state.tasks.some(t=>t.id===finishedId))
+            openTaskReview(finishedId);
+          else {pendingFinishedReviewId=null;showNextSuggestion(finishedId)}
+        }
       }else{
         if(action==='stop' && !(await saveResume(true)))return;
         await timerAction(action);
       }
       renderFocus();
       if(state?.active_timer)$p('#productivity-focus-actions button')?.focus();
+    });
+    document.addEventListener('studytracker:assessment-closed',e=>{
+      if(!pendingFinishedReviewId||e.detail?.taskId!==pendingFinishedReviewId)return;
+      const completedId=pendingFinishedReviewId;
+      pendingFinishedReviewId=null;
+      showNextSuggestion(completedId);
     });
     document.addEventListener('keydown',e=>{
       const overlay=$p('#productivity-focus-overlay');
@@ -322,5 +339,5 @@
     window.openProductivityFocus = openFocus;
     window.closeProductivityFocus = closeFocus;
   }
-  if(typeof module==='object'&&module.exports)module.exports={localDay,weekMonday,plannedMinutes};
+  if(typeof module==='object'&&module.exports)module.exports={localDay,weekMonday,plannedMinutes,eligibleTodayPriorityTasks};
 })();
