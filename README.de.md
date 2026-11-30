@@ -214,3 +214,11 @@ Gib im Chat einen **kopierbaren JSON-Codeblock** (```json ... ```) ohne weiteren
 
 
 **New:** Multi-issue feedback, optional concise strength and weakness sentences from user and GPT, skill gap, next action and GPT assistance types. Today tasks stay pinned after midnight. Kanban has an import shortcut. Copyable JSON output is requested in AI prompts.
+
+## Fokusmodus, Tagesprioritäten und Kontoschutz
+
+- **Aufgabe fertig + speichern** im Fokusmodus fragt jetzt nach der eigenen Übungsbewertung, **bevor** der Vorschlag für die nächste Aufgabe erscheint. Speichern oder bewusst überspringen ist möglich; GPT-Feedback bleibt separat.
+- Die drei Tagesprioritäten bieten nur offene Aufgaben an, die bereits **Für heute** ausgewählt sind, inklusive Unteraufgaben und aus vorherigen Tagen übernommener Heute-Aufgaben.
+- **Erfolge** zeigt einen spielerischen Vergleich der erfassten Fokuszeit mit der ca. 9 Stunden und 18 Minuten langen Herr-der-Ringe-Kinotrilogie; Pausen zählen nicht dazu.
+- Unter **Einstellungen → Passwortschutz** kann das eigene Konto nach Eingabe des aktuellen Passworts passwortlos gestellt werden. Ein neues Passwort (10–150 Zeichen) aktiviert den Schutz wieder und meldet andere Sitzungen ab. Bestehende Konten bleiben standardmäßig geschützt. Achtung: Ohne Passwort kann jeder, der die lokale App erreicht, auf das Profil zugreifen.
+- Der GPT-Bewertungsprompt berücksichtigt **alle belegten Teile A–D**, mittelt die Hilfebewertungen und unterscheidet Hilfegrad 3 und 5 anhand konkreter Beispiele. Das JSON-Schema bleibt unverändert; `help_total` umfasst alle belegten Quellen, `help_chatgpt` ausschließlich ChatGPT.

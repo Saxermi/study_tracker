@@ -135,3 +135,16 @@ node --check static/app.js
 node --check static/productivity.js
 TZ=Europe/Zurich node --test tests/*.cjs
 ```
+
+## Latest improvements — review, Today priorities and accomplishments
+
+- **Finish in Focus Mode:** When you choose *Finish task + save*, StudyTracker first records the session and completes the task, then opens the existing exercise-assessment form before showing the next-task suggestion. **Save assessment** stores your feedback; **Skip/Close** continues without modifying feedback. This is offered even when the task has no exercise tag, because the user explicitly chose *Finish*. A failed timer stop never asks for or records feedback. Personal and ChatGPT assessments remain separate.
+- **Today priorities:** The three priority dropdowns now offer only unfinished tasks already marked *For Today*, including unfinished children inherited from a Today-marked parent. Work carried over from earlier days still qualifies. Previously saved priorities not currently pinned remain displayed so users can deliberately remove or change them. A separate task does not become a Today selection simply by being prioritized.
+- **Accomplishments:** A small optional-feeling, read-only 'different kind of marathon' comparison relates recorded focus time in the selected time range to approximately 9h18m per theatrical *Lord of the Rings* trilogy. It does not count break time, and does not alter task/session statistics.
+- The small green *online* decoration in the sidebar and subject-color dots in the sidebar list have been removed; color-coded task cards and other status information remain.
+
+## Optional account password
+
+Settings → **Password protection** lets each signed-in account choose passwordless sign-in. To disable password protection, provide that account's current password. To re-enable it, set a new password of 10–150 characters. Other sessions belonging to that account are revoked when protection is re-enabled. Existing accounts are protected by default, and new account creation still requires a strong initial password.
+
+**Security trade-off:** Passwordless access intentionally allows anyone who can reach the local StudyTracker instance to open the account without a password. This does not encrypt or protect Polybox files. The server remains bound to localhost; do not expose it over an untrusted network.

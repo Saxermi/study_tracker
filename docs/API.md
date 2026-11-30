@@ -67,3 +67,12 @@ The privacy-first execution features (Daily Top 3, time capacity, task next acti
 - `PATCH /api/productivity/lectures/<id>/attendance` — `date` and one of `attended`, `missed`, `excused`, only after scheduled end.
 - `POST /api/timer/stop` supports optional `complete_task: true` to atomically save the session and mark the linked task done. Default `false` preserves previous behavior.
 - All data is stored per-profile and round-tripped in version-2 JSON backups. See [PRODUCTIVITY.md](PRODUCTIVITY.md) and [PSYCHOLOGY.md](PSYCHOLOGY.md).
+
+## Optional passwordless authentication (per account)
+
+- `PATCH /api/auth/password` (JSON, authentication cookie required): `{"password_required":false,"current_password":"existing-password"}` disables password checks for the **currently signed-in account only**. The current password is verified before disabling.
+- `PATCH /api/auth/password`: `{"password_required":true,"new_password":"new-strong-password"}` re-enables them. New password must be 10–150 characters. Other sessions for the account are revoked on re-enable.
+- Response: `{"user":{"id":"...","username":"...","display_name":"...","role":"...","password_required":false}}` (or `true`). `GET /api/auth/status`, login, setup, and current-profile responses likewise expose the non-secret `password_required` boolean.
+- `POST /api/auth/login`: `{"username":"username"}` or `{"username":"username","password":""}` succeeds **only if that account explicitly opted into passwordless mode**. All existing/protected accounts still require the correct password.
+- Existing account records without `passwordless` default to protected. Password hashes remain on disk for the possibility of re-enabling, but are never returned in public API responses.
+- **Security:** Deliberately removes the local application's authentication barrier for that account. Any user or local process that can reach localhost can sign in as it. Do not expose the server outside `127.0.0.1`.

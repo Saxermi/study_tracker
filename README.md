@@ -419,3 +419,10 @@ This project prioritizes **a focused study workflow, understandable statistics, 
 ---
 
 **Contributions and licensing:** [MIT License](LICENSE). For implementation details, see [API](docs/API.md), [import guide](docs/IMPORT.md), [agent contracts](AGENTS.md) and the [changelog](CHANGELOG.md).
+## Focus Mode, Today priorities and account protection
+
+- Choosing **Finish task + save** from Focus Mode now offers the normal self-assessment before suggesting the next exercise. The assessment can be completed or explicitly skipped; it remains separate from the GPT assessment.
+- Today's Top 3 priority selectors offer only your open tasks already chosen **For Today**, including inherited subtasks and carried-over Today work.
+- Accomplishments now offer a lighthearted **Lord of the Rings trilogy** comparison based only on recorded focus time in the selected period (theatrical trilogy ~9h18m), with no impact on study time calculations.
+- **Settings → Password protection** can switch your own account to passwordless sign-in after verifying the current password. To turn protection back on, set a new 10–150-character password. Other sessions are revoked on re-enable. Existing accounts continue requiring passwords by default. With passwordless mode, anyone able to reach the local app can access that account.
+- The ChatGPT assessment prompt reviews **all observable exercise parts (A–D)**, averages per-part assistance (rounding 0.5 up), and differentiates guided reasoning (3/5) from a near-complete supplied solution (5/5). No additional JSON fields are needed. `help_total` continues to refer to all evidenced help sources; `help_chatgpt` refers only to ChatGPT.

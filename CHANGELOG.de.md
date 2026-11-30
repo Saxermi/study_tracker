@@ -1,3 +1,11 @@
+## Unreleased — Fokusbewertung, Tagesprioritäten, optionales Passwort und Erfolge
+
+- Nach Abschluss einer Aufgabe im Fokusmodus zuerst die eigene Bewertung anzeigen; Speichern oder Überspringen vor dem nächsten Vorschlag.
+- Tagesprioritäten nur aus bereits ausgewählten offenen Heute-Aufgaben (auch Unteraufgaben und alte Heute-Markierungen); bisherige gespeicherte Auswahl entfernbar.
+- Spielerischer Fokuszeit-Vergleich mit der Herr-der-Ringe-Kinotrilogie in Erfolge; zwei unnötige Sidebar-Statuspunkte entfernt.
+- Freiwillige passwortlose Anmeldung pro Konto: aktuelles Passwort zum Deaktivieren prüfen, neues Passwort zum Reaktivieren, andere Sitzungen widerrufen. Bestehende Konten bleiben geschützt.
+- GPT-Prompts prüfen alle Teile A–D und mitteln belegte Hilfen; Hilfestufen 3 und 5 klarer abgegrenzt, JSON unverändert.
+
 ## Unreleased — GPT-Hilfeskala und Speicherung
 
 - Konkrete Beispiele für alle Hilfewerte 0–5; lange Chats oder Nachbesprechungen führen nicht automatisch zu 4/5 oder 5/5.
