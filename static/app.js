@@ -108,7 +108,7 @@ function renderAll(){
  setText('#today',new Date().toLocaleDateString(StudyI18n.locale(),{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
  renderSide();renderSelects();renderVisiblePage();hydrateIcons();
 }
-function renderSide(){const open=state.tasks.filter(t=>t.status!=='done').length;$('#board-side-count').textContent=open;$('#today-side-count').textContent=state.tasks.filter(t=>t.status!=='done'&&isTodayPinned(t)).length;$('#sidebar-subjects').innerHTML=activeSubjects().map(s=>`<div class="sidebar-subject"><i class="subject-dot" style="background:${s.color}"></i>${escapeHtml(s.name)}</div>`).join('')||'<div class="sidebar-subject">Noch keine Fächer</div>';$('#user-name').textContent=user.display_name;$('#user-role').textContent=user.role==='admin'?'Administrator':'Benutzerkonto';$('#avatar').textContent=user.display_name.slice(0,1).toUpperCase()}
+function renderSide(){const open=state.tasks.filter(t=>t.status!=='done').length;$('#board-side-count').textContent=open;$('#today-side-count').textContent=state.tasks.filter(t=>t.status!=='done'&&isTodayPinned(t)).length;$('#sidebar-subjects').innerHTML=activeSubjects().map(s=>`<div class="sidebar-subject">${escapeHtml(s.name)}</div>`).join('')||'<div class="sidebar-subject">Noch keine Fächer</div>';$('#user-name').textContent=user.display_name;$('#user-role').textContent=user.role==='admin'?'Administrator':'Benutzerkonto';$('#avatar').textContent=user.display_name.slice(0,1).toUpperCase()}
 function setSelect(id,options,all=false){const select=$(id),prev=select.value;select.innerHTML=(all?'<option value="all">Alle Fächer</option>':'')+options.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');if([...select.options].some(o=>o.value===prev))select.value=prev}
 function renderSelects(){setSelect('#timer-subject',activeSubjects());setSelect('#archive-subject',state.subjects,true);renderCategorySelect();setSelect('#task-filter-subject',state.subjects,true);setSelect('#insights-subject',state.subjects,true);setSelect('#history-subject',state.subjects,true);renderTimerTasks()}
 function renderCategorySelect(){const el=$('#timer-category');if(!el)return;const old=el.value;el.innerHTML='<option value="">Automatisch (Aufgaben-Tag)</option><option value="__none__">Ohne Kategorie</option>'+state.tags.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old}
@@ -390,9 +390,50 @@ async function importPastedTasks(){
   status.textContent=message;toast(message);
  }finally{button.disabled=false;field.readOnly=false}
 }
-async function renderSettings(){$('#weekly-goal').value=state.settings.weekly_goal_minutes==null?'':state.settings.weekly_goal_minutes/60;$('#tags-container').innerHTML=state.tags.map(t=>`<div class="tag-item">${escapeHtml(t.name)}<button data-tag-delete="${t.id}" title="Tag löschen">×</button></div>`).join('')||'<span class="tiny-note">Noch keine Tags.</span>';$('#inbox-path').textContent=`data/inbox/${user.username}/`;
+function showPasswordControls(){
+ const checkbox=$('#account-password-required');if(!checkbox||!user)return;
+ const current=!!user.password_required,wants=checkbox.checked,changing=wants!==current;
+ const oldWrap=$('#account-password-current-wrap'),newWrap=$('#account-password-new-wrap');
+ oldWrap.hidden=!changing||wants;newWrap.hidden=!changing||!wants;
+ $('#account-password-current').required=changing&&!wants;
+ $('#account-password-new').required=changing&&wants;
+ const en=StudyI18n.language==='en';
+ $('#account-security-current').textContent=en
+  ?(current?'Your account currently requires a password.':'Your account currently allows sign-in without a password.')
+  :(current?'Dieses Konto ist momentan mit Passwort geschützt.':'Dieses Konto kann momentan ohne Passwort geöffnet werden.');
+ $('#account-password-warning').textContent=en
+  ?'Without a password, anyone who can reach this local app can access your profile. Polybox files are not encrypted by this setting.'
+  :'Ohne Passwort kann jeder mit Zugriff auf diese lokale App dein Profil öffnen. Polybox-Dateien werden durch diese Einstellung nicht verschlüsselt.';
+}
+async function savePasswordChoice(event){
+ event.preventDefault();
+ if(!user)return;
+ const checkbox=$('#account-password-required'),desired=checkbox.checked;
+ if(desired===!!user.password_required){toast(StudyI18n.language==='en'?'No change to save.':'Keine Änderung zu speichern.');return}
+ const body={password_required:desired};
+ if(desired)body.new_password=$('#account-password-new').value;
+ else body.current_password=$('#account-password-current').value;
+ const button=$('#account-password-form button[type="submit"]');button.disabled=true;
+ try{
+  const result=await api('/api/auth/password','PATCH',body);
+  user={...user,...result.user};
+  $('#account-password-current').value='';$('#account-password-new').value='';
+  checkbox.checked=!!user.password_required;
+  showPasswordControls();
+  toast(StudyI18n.language==='en'?'Sign-in protection updated.':'Anmeldeschutz aktualisiert.');
+ }catch(e){toast(e.message,true)}
+ finally{button.disabled=false}
+}
+async function renderSettings(){
+ $('#account-password-required').checked=!!user.password_required;showPasswordControls();
+ $('#weekly-goal').value=state.settings.weekly_goal_minutes==null?'':state.settings.weekly_goal_minutes/60;$('#tags-container').innerHTML=state.tags.map(t=>`<div class="tag-item">${escapeHtml(t.name)}<button data-tag-delete="${t.id}" title="Tag löschen">×</button></div>`).join('')||'<span class="tiny-note">Noch keine Tags.</span>';$('#inbox-path').textContent=`data/inbox/${user.username}/`;
  $('#user-create-form').hidden=user.role!=='admin';$('#admin-hint').hidden=user.role==='admin';if(user.role==='admin'){try{const {users}=await api('/api/users');$('#user-list').innerHTML=users.map(u=>`<div class="user-item"><span class="user-circle">${escapeHtml(u.display_name[0])}</span><strong>${escapeHtml(u.display_name)}</strong><span>@${escapeHtml(u.username)}</span><span class="badge">${u.role==='admin'?'Admin':'User'}</span></div>`).join('')}catch(e){$('#user-list').textContent=e.message}}else $('#user-list').innerHTML=`<div class="user-item"><span class="user-circle">${escapeHtml(user.display_name[0])}</span><strong>${escapeHtml(user.display_name)}</strong><span>@${escapeHtml(user.username)}</span></div>`;renderAgentBuilder();}
-function modalClose(){$('#modal-layer').hidden=true;$('#modal-content').innerHTML='';modalKind=null;editId=null}
+function modalClose(){
+ const finishedReview=modalKind==='exercise-review'?editId:null;
+ $('#modal-layer').hidden=true;$('#modal-content').innerHTML='';modalKind=null;editId=null;
+ if(finishedReview&&typeof CustomEvent==='function'&&typeof document.dispatchEvent==='function')
+  document.dispatchEvent(new CustomEvent('studytracker:assessment-closed',{detail:{taskId:finishedReview}}));
+}
 function modalOpen(kind,title,eyebrow,html){modalKind=kind;$('#modal-title').textContent=title;$('#modal-eyebrow').textContent=eyebrow;$('#modal-content').innerHTML=html;$('#modal-layer').hidden=false}
 function subjectOptions(selected=null){return activeSubjects().concat(state.subjects.filter(s=>s.archived&&s.id===selected)).map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===selected?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}
 function modalTagHtml(){return state.tags.map(t=>`<button type="button" class="tag-select ${modalTags.has(t.id)?'selected':''}" data-modal-tag="${t.id}">${escapeHtml(t.name)}</button>`).join('')||'<small>Noch keine Tags vorhanden.</small>'}
@@ -548,7 +589,7 @@ async function handleModalSubmit(e){e.preventDefault();if(modalKind==='exercise-
  else if(modalKind==='session'){const d=new Date($('#f-s-date').value+'T'+$('#f-s-time').value);if(Number.isNaN(+d)){toast('Ungültiger Zeitpunkt.',true);return}const body={subject_id:$('#f-s-subject').value,task_id:$('#f-s-task').value||null,title:$('#f-s-title').value,notes:$('#f-s-notes').value,started_at:d.toISOString(),duration_seconds:Number($('#f-s-minutes').value)*60,category_tag_id:$('#f-s-category').value||null,tags:[...modalTags]};if(await mutate(editId?'/api/sessions/'+editId:'/api/sessions',editId?'PATCH':'POST',body)){modalClose();toast('Lernzeit gespeichert.')}}}
 async function importFile(file,kind){if(!file)return;if(file.size>8*1024*1024){toast('Datei zu groß.',true);return}try{const body=JSON.parse(await file.text());if(kind==='backup'&&!confirm('Achtung: Das komplette Profil wird mit diesem Backup überschrieben. Fortfahren?'))return;const result=await mutate(kind==='tasks'?'/api/import/tasks':'/api/import/backup','POST',body);if(result)toast(kind==='tasks'?`${result.added} Aufgaben importiert, ${result.skipped} Duplikate übersprungen.`:'Backup wiederhergestellt.')}catch(e){toast('JSON konnte nicht gelesen werden: '+e.message,true)}}
 function download(path){const a=document.createElement('a');a.href=path;document.body.appendChild(a);a.click();a.remove()}
-async function showAuth(){accountEpoch++;profileEpoch++;profilePoller.stop();uiClock.stop();const status=await api('/api/auth/status');if(status.user){user=status.user;$('#app').hidden=false;$('#auth-screen').hidden=true;await refresh();showPage(location.hash.slice(1)||'overview');profilePoller.start()}else {user=null;state=null;renderIndex=null;indexedState=null;renderPending=false;importNoticePending=false;window.closeProductivityFocus?.();$('#agent-paste-json').value='';$('#agent-paste-status').textContent='';$('#app').hidden=true;$('#auth-screen').hidden=false;const setup=status.setup_required;$('#auth-title').innerHTML=setup?'Starte dein <span>Lernstudio.</span>':'Schön, dass du da bist<span>.</span>';$('#auth-subtitle').textContent=setup?'Erstelle das erste Administratorkonto. Deine Daten bleiben lokal.':'Melde dich an und mach dort weiter, wo du aufgehört hast.';$('#auth-name-wrap').hidden=!setup;$('#auth-name').required=setup;$('#auth-submit').innerHTML=setup?'Konto anlegen →':'Anmelden →';$('#auth-form').dataset.setup=setup?'1':'0';$('#auth-password').autocomplete=setup?'new-password':'current-password'}}
+async function showAuth(){accountEpoch++;profileEpoch++;profilePoller.stop();uiClock.stop();const status=await api('/api/auth/status');if(status.user){user=status.user;$('#app').hidden=false;$('#auth-screen').hidden=true;await refresh();showPage(location.hash.slice(1)||'overview');profilePoller.start()}else {user=null;state=null;renderIndex=null;indexedState=null;renderPending=false;importNoticePending=false;window.closeProductivityFocus?.();$('#agent-paste-json').value='';$('#agent-paste-status').textContent='';$('#app').hidden=true;$('#auth-screen').hidden=false;const setup=status.setup_required;$('#auth-title').innerHTML=setup?'Starte dein <span>Lernstudio.</span>':'Schön, dass du da bist<span>.</span>';$('#auth-subtitle').textContent=setup?'Erstelle das erste Administratorkonto. Deine Daten bleiben lokal.':'Melde dich an und mach dort weiter, wo du aufgehört hast.';$('#auth-name-wrap').hidden=!setup;$('#auth-name').required=setup;$('#auth-submit').innerHTML=setup?'Konto anlegen →':'Anmelden →';$('#auth-form').dataset.setup=setup?'1':'0';$('#auth-password').autocomplete=setup?'new-password':'current-password';$('#auth-password').required=setup;$('#auth-password').placeholder=setup?'Mindestens 10 Zeichen':'Nur bei geschütztem Konto erforderlich'}}
 function positionChartTooltip(event){const tip=$('#chart-tooltip');if(!tip||tip.hidden)return;const x=event.clientX??window.innerWidth/2,y=event.clientY??window.innerHeight/2;tip.style.left=Math.max(12,Math.min(window.innerWidth-tip.offsetWidth-12,x+15))+'px';tip.style.top=Math.max(12,Math.min(window.innerHeight-tip.offsetHeight-12,y-45))+'px'}
 function bindChartTooltips(){const tip=$('#chart-tooltip');document.addEventListener('pointerover',e=>{const el=e.target.closest?.('[data-chart-tip]');if(!el)return;tip.textContent=el.dataset.chartTip;tip.hidden=false;positionChartTooltip(e)});document.addEventListener('pointermove',e=>{if(!tip.hidden)positionChartTooltip(e)});document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-chart-tip]')&&!e.relatedTarget?.closest?.('[data-chart-tip]'))tip.hidden=true});document.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-chart-tip]');if(!el)return;tip.textContent=el.dataset.chartTip;tip.hidden=false;const r=el.getBoundingClientRect();positionChartTooltip({clientX:r.left+r.width/2,clientY:r.top})});document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-chart-tip]'))tip.hidden=true});}
 function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-link').forEach(el=>el.addEventListener('click',()=>showPage(el.dataset.page)));$('#mobile-toggle').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
@@ -593,6 +634,8 @@ function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-lin
  $('#kanban').addEventListener('drop',async e=>{const col=e.target.closest('[data-status]');if(!col)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(taskById(id))await mutate('/api/tasks/'+id,'PATCH',{status:col.dataset.status});$$('.kanban-column').forEach(c=>c.classList.remove('drop-target'))});
  $('#tag-form').addEventListener('submit',async e=>{e.preventDefault();const v=$('#tag-input').value.trim();if(v&&await mutate('/api/tags','POST',{name:v,color:COLORS[state.tags.length%COLORS.length]})){$('#tag-input').value='';toast('Tag erstellt.')}});
  $('#goal-form').addEventListener('submit',async e=>{e.preventDefault();if(await mutate('/api/settings','PATCH',{weekly_goal_minutes:$('#weekly-goal').value===''?null:Math.round(Number($('#weekly-goal').value)*60)}))toast('Ziel gespeichert.')});
+ $('#account-password-required').addEventListener('change',showPasswordControls);
+ $('#account-password-form').addEventListener('submit',savePasswordChoice);
  $('#user-create-form').addEventListener('submit',async e=>{e.preventDefault();const data={display_name:$('#new-displayname').value,username:$('#new-username').value,password:$('#new-password').value};try{await api('/api/users','POST',data);$('#user-create-form').reset();await renderSettings();toast('Neues Benutzerkonto angelegt.')}catch(e){toast(e.message,true)}});
  $('#export-json').addEventListener('click',()=>download('/api/export?format=json'));$('#export-sessions').addEventListener('click',()=>download('/api/export?format=csv&kind=sessions'));$('#export-tasks').addEventListener('click',()=>download('/api/export?format=csv&kind=tasks'));$('#insights-export').addEventListener('click',()=>download('/api/export?format=csv&kind=tasks'));
  $('#import-task-button').addEventListener('click',()=>$('#import-task-file').click());$('#import-backup-button').addEventListener('click',()=>$('#import-backup-file').click());$('#import-task-file').addEventListener('change',async e=>{await importFile(e.target.files[0],'tasks');e.target.value=''});$('#import-backup-file').addEventListener('change',async e=>{await importFile(e.target.files[0],'backup');e.target.value=''});
