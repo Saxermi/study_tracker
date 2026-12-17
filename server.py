@@ -1123,6 +1123,8 @@ def mutate(user_id, method, path, body):
             row = session(s, parts[2])
             row.update(session_fields(s, body, row))
         elif len(parts) == 3 and parts[1] == "sessions" and method == "DELETE":
+            if body.get("expected_user_id", user_id) != user_id:
+                err("Profil gewechselt. Bitte neu laden.", 409)
             session(s, parts[2])
             s["sessions"] = [x for x in s["sessions"] if x["id"] != parts[2]]
         elif path == "/api/import/tasks" and method == "POST":
