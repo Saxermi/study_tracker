@@ -27,8 +27,10 @@
   }
   const dayLabels=['Mo','Di','Mi','Do','Fr','Sa','So'];
   const dateLabel=day=>midday(day).toLocaleDateString(StudyI18n?.language==='en'?'en-GB':'de-CH',{day:'2-digit',month:'short'});
+  const zoneFormatters=new Map();
   function currentAtZone(zone,when=new Date()){
-    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(when);
+    if(!zoneFormatters.has(zone)){if(zoneFormatters.size>=32)zoneFormatters.clear();zoneFormatters.set(zone,new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))}
+    const parts=zoneFormatters.get(zone).formatToParts(when);
     const d=Object.fromEntries(parts.map(p=>[p.type,p.value]));
     return {day:d.year+'-'+d.month+'-'+d.day,clock:d.hour+':'+d.minute};
   }
@@ -41,12 +43,13 @@
     return z.day>day||(z.day===day&&z.clock>=lecture.end_time);
   }
   function outstandingLectures(productivity,when=new Date(),maxDays=14){
-    const pending=[];
+    const pending=[],zones=new Map();
     for(const lecture of productivity?.lectures||[]){
-      const today=currentAtZone(lecture.timezone,when).day;
+      if(!zones.has(lecture.timezone))zones.set(lecture.timezone,currentAtZone(lecture.timezone,when));
+      const z=zones.get(lecture.timezone),today=z.day;
       const oldest=offsetDay(today,-maxDays);
       for(let day=oldest;day<=today;day=offsetDay(day,1)){
-        if(lecturePassed(lecture,day,when)&&!lecture.attendance?.[day])pending.push({lecture,day});
+        if(lectureOccurs(lecture,day)&&(today>day||z.clock>=lecture.end_time)&&!lecture.attendance?.[day])pending.push({lecture,day});
       }
     }
     pending.sort((a,b)=>b.day.localeCompare(a.day)||a.lecture.start_time.localeCompare(b.lecture.start_time));
@@ -124,19 +127,23 @@
       planned.map(r=>'<span class="weekly-today-budget-chip"><i style="background:'+h(r.subject.color)+'"></i>'+h(r.subject.name)+' <strong>'+fmtFocus(r.seconds)+' / '+fmtFocus(r.target*60)+'</strong></span>').join('')+
       '</div></section>';
   }
+  const attendanceMarkup=new WeakMap();
   function renderAttendance(){
+    if(document.hidden||!['today','week'].includes(currentPage))return;
+    lastAttendanceCheck=Date.now();
     const pending=outstandingLectures(state?.productivity||{}).filter(p=>!deferredAttendance.has(p.lecture.id+':'+p.day));
-    for(const selector of ['#weekly-attendance','#today-lecture-attendance']){
+    for(const selector of [currentPage==='week'?'#weekly-attendance':'#today-lecture-attendance']){
       const el=$w(selector);
       if(!el)continue;
-      if(!pending.length){el.innerHTML='';el.hidden=true;continue}
+      if(!pending.length){if(el.innerHTML)el.innerHTML='';attendanceMarkup.delete(el);el.hidden=true;continue}
       el.hidden=false;
       const shown=pending.slice(0,3);
-      el.innerHTML='<section class="panel weekly-attendance-box"><div><strong>Warst du bei dieser Vorlesung?</strong><p class="inside-hint">Nur im StudyTracker gefragt, wenn du die App öffnest. Nicht automatisch als besucht markieren.</p></div>'+
+      const markup='<section class="panel weekly-attendance-box"><div><strong>Warst du bei dieser Vorlesung?</strong><p class="inside-hint">Nur im StudyTracker gefragt, wenn du die App öffnest. Nicht automatisch als besucht markieren.</p></div>'+
         shown.map(p=>'<div class="weekly-attendance-row"><div><strong>'+h(p.lecture.title)+'</strong><small>'+h(p.day)+' · '+h(p.lecture.start_time)+'–'+h(p.lecture.end_time)+'</small></div>'+
           '<div class="weekly-attendance-actions">'+[['attended','Ja'],['missed','Nein'],['excused','Entschuldigt']].map(([status,label])=>'<button type="button" class="btn outline" data-attendance-id="'+h(p.lecture.id)+'" data-attendance-day="'+h(p.day)+'" data-attendance-status="'+status+'">'+label+'</button>').join('')+'</div></div>').join('')+
         (pending.length>shown.length?'<small class="inside-hint">'+(pending.length-shown.length)+' weitere unbeantwortete Vorlesungen</small>':'')+
         '<button type="button" class="btn outline" data-attendance-later>Später erinnern</button></section>';
+      if(attendanceMarkup.get(el)!==markup){el.innerHTML=markup;attendanceMarkup.set(el,markup)}
     }
   }
   async function patchWeek(plan){
@@ -224,6 +231,15 @@
       if(result)toast('Vorlesungsanwesenheit gespeichert.');
     });
   }
+  const LOTR_THEATRICAL_TRILOGY_MINUTES=558; // Approximate 9 h 18 min, three theatrical films.
+  function focusFilmComparison(seconds, language='de'){
+    const minutes=Math.max(0,Number(seconds)||0)/60;
+    const equivalent=minutes/LOTR_THEATRICAL_TRILOGY_MINUTES;
+    const formatted=equivalent.toLocaleString(language==='en'?'en-GB':'de-CH',{minimumFractionDigits:1,maximumFractionDigits:1});
+    return language==='en'
+      ? 'Your recorded focus time could have played The Lord of the Rings theatrical trilogy about '+formatted+' times (approx. 9 h 18 min per trilogy).'
+      : 'In deiner erfassten Fokuszeit hättest du die Herr-der-Ringe-Kinotrilogie etwa '+formatted+'-mal schauen können (ca. 9 h 18 min pro Trilogie).';
+  }
   function renderAccomplishments(){
     const root=$w('#accomplishments-root');
     if(!root||!state)return;
@@ -235,6 +251,13 @@
     const goals=new Set(state.productivity?.weekly_plans?.[week]?.outcome_ids||[]);
     visible.sort((a,b)=>Number(goals.has(b.id))-Number(goals.has(a.id))||new Date(b.completed_at)-new Date(a.completed_at));
     const subjects=state.subjects;
+    const start=doneRange==='all'?null:midday(end);
+    if(start)start.setHours(0,0,0,0);
+    const recorded= start ? StudyTime.completedInWindow(state.sessions,start.getTime(),Date.now()) : state.sessions;
+    const focusedSeconds=recorded.reduce((sum,s)=>sum+(Number(s.duration_seconds)||0),0);
+    const focusComparison=focusedSeconds>0?'<div class="accomplishment-fun panel"><strong>'+
+      (StudyI18n.language==='en'?'A different kind of marathon':'Dein Lernmarathon')+
+      '</strong><p>'+h(focusFilmComparison(focusedSeconds,StudyI18n.language))+'</p></div>':'';
     const cards=visible.slice(0,80).map(t=>{
       const sub=subjects.find(s=>s.id===t.subject_id);
       const used=secondsByTask(t.id);
@@ -249,6 +272,7 @@
       '<section class="panel accomplishments-intro"><div><span class="eyebrow">DEINE ERGEBNISSE</span><h3>'+visible.length+' abgeschlossene Ergebnisse</h3>'+
       '<p class="inside-hint">Abschlüsse werden aus deinen existierenden Aufgaben automatisch übernommen. Erledigte Unteraufgaben zählen nicht zusätzlich, wenn ihre Hauptaufgabe ebenfalls abgeschlossen ist.</p></div>'+
       '<div class="accomplishment-filters">'+[['week','Diese Woche'],['month','30 Tage'],['all','Alle']].map(([key,label])=>'<button type="button" class="btn '+(doneRange===key?'primary':'outline')+'" data-done-range="'+key+'">'+label+'</button>').join('')+'</div></section>'+
+      focusComparison+
       '<div class="accomplishment-list">'+(cards||'<div class="panel today-empty">Noch keine abgeschlossenen Ergebnisse im ausgewählten Zeitraum.</div>')+'</div>';
   }
   function bindAccomplishments(){
@@ -276,12 +300,11 @@
     window.renderWeeklyPlanner=()=>{if(state&&$w('#weekly-planner-root'))renderWeeklyPlanner();};
     window.renderAccomplishments=()=>{if(state&&$w('#accomplishments-root'))renderAccomplishments();};
     window.renderSubjectStudyTime=()=>{if(state)renderTodayStudyTime();};
-    window.renderLectureAttendance=()=>{
-      if(!state)return;
-      const now=Date.now();
-      if(now-lastAttendanceCheck>=60000){lastAttendanceCheck=now;renderAttendance();}
+    window.renderLectureAttendance=(force=false)=>{
+      if(!state||document.hidden||!['today','week'].includes(currentPage))return;
+      if(force||Date.now()-lastAttendanceCheck>=60000)renderAttendance();
     };
   }
-  if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures,subjectFocusSeconds,subjectWeekStats,fmtFocus};
+  if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures,focusFilmComparison,subjectFocusSeconds,subjectWeekStats,fmtFocus};
   if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',init);
 })();

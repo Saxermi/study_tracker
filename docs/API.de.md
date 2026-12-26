@@ -53,3 +53,11 @@ Das authentifizierte `GET /api/profile/revision` liefert eine kleine Änderungsk
 ## Import-Assistent: ID-Felder (v4.4)
 
 `POST /api/import/tasks` unterstützt optional `subject_id` anstelle von `subject`; die ID muss im eingeloggten Profil existieren. Wenn beide angegeben werden, müssen sie dasselbe Fach bezeichnen. Eine zusätzliche `semester`-Angabe muss zur Fach-ID passen. `parent_id` verknüpft eine neue Teilaufgabe mit einer bestehenden Hauptaufgabe im selben Fach; bei neuen Hauptaufgaben verwende `parent_external_id`. Beide Elternfelder gleichzeitig sind ungültig. Fehler führen zum atomaren Abbruch. `format` bleibt `studytracker.tasks.v1`.
+
+## Optional passwortlose Anmeldung (je Konto)
+
+- `PATCH /api/auth/password` mit Auth-Cookie und JSON `{"password_required":false,"current_password":"bisheriges-passwort"}` deaktiviert die Passwortabfrage **nur für das aktuell angemeldete Konto**. Das bisherige Passwort muss stimmen.
+- Mit `{"password_required":true,"new_password":"neues-sicheres-passwort"}` wird Passwortschutz wieder aktiviert. Das neue Passwort braucht 10–150 Zeichen. Andere Sitzungen dieses Kontos werden dann abgemeldet.
+- Die Antwort liefert `user.password_required` (Wahrheitswert). Auch Auth-Status und Login geben diesen nicht geheimen Status zurück.
+- `POST /api/auth/login` akzeptiert ein fehlendes oder leeres Passwort **nur bei ausdrücklich passwortlos gestellten Konten**. Alte und neue Konten sind standardmäßig geschützt.
+- **Sicherheit:** Ohne Passwort kann jeder mit lokalem Zugriff auf die App auf das Konto zugreifen. Die Änderung verschlüsselt Polybox-Dateien nicht; niemals den lokalen HTTP-Server ungeschützt im Netz veröffentlichen.

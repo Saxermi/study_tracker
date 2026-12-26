@@ -7,7 +7,7 @@
 1. Copy an email or assignment sheet to ChatGPT or another authorized agent using [the English prompt](../prompts/email-to-tasks.md).
 2. Ask for **only** an import JSON object in the stable `studytracker.tasks.v1` format. Example: [`examples/email-task-import.json`](../examples/email-task-import.json).
 3. Save the JSON as a file and either upload it in **Settings → Import → Import tasks JSON** or put it into the private local sync directory `data/inbox/<username>/`.
-4. Keep StudyTracker running. It detects stable `.json` files every ~4 seconds, validates them as an atomic batch, adds only unseen task IDs and moves processed/rejected files accordingly.
+4. Keep StudyTracker running. It checks for stable `.json` files every ~30 seconds when idle (4 seconds during activity), validates them as an atomic batch, adds only unseen task IDs and moves processed/rejected files accordingly.
 
 ## Example with independent subtasks
 
@@ -62,3 +62,7 @@ Return **one copyable fenced JSON code block** (```json ... ```) with no surroun
 ## Mandatory JSON field types across every agent prompt
 
 All seven source playbooks and every in-app generated import prompt include the complete [typed import contract](../prompts/task-import-contract.md): exact keys, strings, integers, dates, enum values, array/length limits, and a valid example. In particular, `planned_minutes` is an integer whereas `priority` is one of the strings `low|normal|high`. JSON files themselves contain no Markdown fences.
+
+## Paste the agent response directly
+
+Open **Kanban → Import tasks** (or Settings → Import assistant), copy the instructions, and give them to the agent. Paste its response in **Paste agent response** and click **Import pasted JSON**. Raw JSON and a single fenced JSON code block are both accepted. No download is required. The same server-side validation, ID checks and duplicate detection as file upload apply; failed imports leave the text in the input so you can correct it. File upload and the Polybox inbox remain available.

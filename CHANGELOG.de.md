@@ -1,4 +1,24 @@
+## Unreleased — Fokusbewertung, Tagesprioritäten, optionales Passwort und Erfolge
+
+- Nach Abschluss einer Aufgabe im Fokusmodus zuerst die eigene Bewertung anzeigen; Speichern oder Überspringen vor dem nächsten Vorschlag.
+- Tagesprioritäten nur aus bereits ausgewählten offenen Heute-Aufgaben (auch Unteraufgaben und alte Heute-Markierungen); bisherige gespeicherte Auswahl entfernbar.
+- Spielerischer Fokuszeit-Vergleich mit der Herr-der-Ringe-Kinotrilogie in Erfolge; zwei unnötige Sidebar-Statuspunkte entfernt.
+- Freiwillige passwortlose Anmeldung pro Konto: aktuelles Passwort zum Deaktivieren prüfen, neues Passwort zum Reaktivieren, andere Sitzungen widerrufen. Bestehende Konten bleiben geschützt.
+- GPT-Prompts prüfen alle Teile A–D und mitteln belegte Hilfen; Hilfestufen 3 und 5 klarer abgegrenzt, JSON unverändert.
+
+## Unreleased — GPT-Hilfeskala und Speicherung
+
+- Konkrete Beispiele für alle Hilfewerte 0–5; lange Chats oder Nachbesprechungen führen nicht automatisch zu 4/5 oder 5/5.
+- Gespeicherte GPT-Bewertungen eindeutig von ungesicherten Vorschauen unterscheiden; Speichern-Schaltfläche im GPT-Bereich, Erklärung fehlender Zahlen und Prüfung der Serverantwort vor der Erfolgsmeldung.
+
 # Changelog (Deutsch)
+
+## Unreleased — energiesparender Hintergrundbetrieb
+
+- Sichtbarkeitsabhängige Timer-Anzeige, Cache für abgeschlossene Lernzeiten und Rendering nur der sichtbaren Seite; unveränderte Uhr-/Anwesenheitsanzeigen beibehalten.
+- Revisionsabfragen ohne Überlappung (15 s sichtbar, 60 s versteckt), sofortige Aktualisierung bei Rückkehr, Timeout/Backoff und Schutz vor veralteten Antworten.
+- Konfigurierbare Inbox-Abfrage (30 s Leerlauf/4 s aktiv), kontendateibezogener Metadaten-Cache, robustere Revision und keine Profil-Neuschreibung bei identischer Batch-ID. Weniger HTTP-Leerlauf-Wakeups.
+- Reproduzierbare Vorher-/Nachher-Benchmarks, zweisprachige Dokumentation und Regressionstests. Zeitstempel, Profile und Importformat bleiben kompatibel.
 
 ## 4.4 — Import-Assistent mit geprüften Fach- und Hauptaufgaben-IDs
 

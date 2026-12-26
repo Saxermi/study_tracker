@@ -1,4 +1,24 @@
+## Unreleased — Focus feedback, Today priorities, optional account password and fun accomplishments
+
+- Finishing an exercise in Focus Mode requests a personal review before suggesting another task; save or skip without changing existing assessments.
+- Today priority choices use already-pinned unfinished tasks (including inherited subtasks and carried-over tasks); old saved selections remain removable.
+- Added a read-only focus-time versus *Lord of the Rings* theatrical-trilogy comparison to Accomplishments; removed two unnecessary sidebar status dots.
+- Added an explicitly opt-in per-account passwordless sign-in toggle with existing-password verification to disable, new-password setup to re-enable, and session revocation. Existing accounts remain protected.
+- GPT assessment prompts review all A–D parts, compute equal-weight averages for observed per-part help and clarify levels 3 versus 5; no schema changes.
+
+## Unreleased — better GPT assessment calibration and saved-state display
+
+- Calibrate ChatGPT help scores with concrete, evidence-based examples for levels 0–5; avoid repeated 4/5 ratings based only on chat length or follow-up explanations.
+- Clearly distinguish saved GPT ratings from unsaved previews; add an in-section Save button, explain missing numeric fields and verify server-confirmed persisted feedback before success.
+
 # Changelog (English)
+
+## Unreleased — low-power background operation
+
+- Visibility-controlled timer callbacks and calendar-window cache for completed statistics; only the visible page is rendered, with unchanged clock/attendance DOM retained.
+- Single-flight revision polling (15 s visible, 60 s hidden), foreground refresh, timeout/backoff, and protection against stale responses.
+- Configurable 30 s idle/4 s active inbox scan, metadata-validated account cache, safer external revision detection, and no duplicate-batch profile rewrites. Reduced HTTP server idle wakeups.
+- Reproducible synthetic before/after benchmarks, bilingual performance documentation and regression tests. Timer timestamps, existing profiles and import contracts are unchanged.
 
 ## 4.4 — ID-aware import assistant
 

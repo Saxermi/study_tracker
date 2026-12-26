@@ -27,9 +27,14 @@
     return {known, unknown};
   }
   let draftTask = null, draftNote = '';
+  let pendingFinishedReviewId = null;
   let shellReady = false;
   let displayedDay = null;
-  const openTasks = () => (state?.tasks || []).filter(t=>t.status!=='done');
+  function eligibleTodayPriorityTasks(tasks,today=localDay(new Date())){
+    const pinned=new Set(tasks.filter(t=>t.planned_for&&t.planned_for<=today).map(t=>t.id));
+    return tasks.filter(t=>t.status!=='done'&&(pinned.has(t.id)||(t.parent_id&&pinned.has(t.parent_id))));
+  }
+  const openTasks = () => eligibleTodayPriorityTasks(state?.tasks||[]);
   function ensureShell() {
     if(shellReady) return;
     const today = $p('#page-today');
@@ -40,7 +45,7 @@
     panel.innerHTML = `
       <div class="productivity-plan-heading">
         <div><span class="eyebrow">BEWUSST PLANEN</span><h3>Deine drei Tagesprioritäten</h3>
-        <p class="inside-hint">Optional, getrennt von den bisherigen „Für heute“-Markierungen. Keine automatische Übernahme am nächsten Tag.</p></div>
+        <p class="inside-hint">Wähle bis zu drei Prioritäten aus deinen bereits für heute markierten Aufgaben. Unerledigte Heute-Aufgaben bleiben nach Mitternacht sichtbar.</p></div>
         <button type="button" class="btn outline" id="productivity-review-open">Wochenreview</button>
       </div>
       <form id="productivity-plan-form">
@@ -67,7 +72,7 @@
         <button type="button" class="btn outline" id="productivity-focus-exit">Ansicht verlassen</button></div>
       <h2 id="productivity-focus-title">Fokus</h2>
       <p id="productivity-focus-next" class="productivity-focus-next"></p>
-      <div id="productivity-focus-clock" class="productivity-focus-clock" aria-label="Fokuszeit">00:00:00</div>
+      <div id="productivity-focus-clock" data-no-translate class="productivity-focus-clock" aria-label="Fokuszeit">00:00:00</div>
       <p id="productivity-focus-status" class="inside-hint"></p>
       <div id="productivity-focus-actions" class="productivity-focus-actions"></div>
       <label class="productivity-resume-label">Wo weitermachen? (optional)
@@ -139,17 +144,19 @@
       if(!button)return;
       const action=button.dataset.productivityTimerAction;
       if(action==='finish'){
-        if(!state.active_timer?.task_id){toast('Zum Abschließen muss eine Aufgabe ausgewählt sein.',true);return;}
-        if(!(await saveResume(true)))return;
-        const finishedId=state.active_timer.task_id;
-        const stopped=await mutate('/api/timer/stop','POST',{complete_task:true});
-        if(stopped){toast('Aufgabe abgeschlossen und Session gespeichert.');showNextSuggestion(finishedId);}
+        await finishFocusedTask();
       }else{
         if(action==='stop' && !(await saveResume(true)))return;
         await timerAction(action);
       }
       renderFocus();
       if(state?.active_timer)$p('#productivity-focus-actions button')?.focus();
+    });
+    document.addEventListener('studytracker:assessment-closed',e=>{
+      if(!pendingFinishedReviewId||e.detail?.taskId!==pendingFinishedReviewId)return;
+      const completedId=pendingFinishedReviewId;
+      pendingFinishedReviewId=null;
+      showNextSuggestion(completedId);
     });
     document.addEventListener('keydown',e=>{
       const overlay=$p('#productivity-focus-overlay');
@@ -168,7 +175,13 @@
   function renderProductivity() {
     if(!state)return;
     ensureShell();
-    if(!shellReady)return;
+    if(!shellReady||document.hidden)return;
+    const opener=$p('#productivity-focus-reopen');
+    if(opener)opener.hidden=!state.active_timer;
+    const setting=$p('#productivity-focus-enabled');
+    if(setting)setting.checked=state.settings?.focus_mode_enabled!==false;
+    renderFocus();
+    if(currentPage!=='today')return;
     const day = localDay(new Date());
     displayedDay = day;
     const plan = state.productivity?.daily_plans?.[day] || {priority_ids:[],capacity_minutes:null};
@@ -193,12 +206,7 @@
         (task.status==='done'?'<span class="productivity-done">Erledigt ✓</span>':
           '<button type="button" class="btn outline" data-task-start="'+safe(task.id)+'" '+(state.active_timer?'disabled':'')+'>Start</button>')+'</div>';
     }).join('');
-    const opener=$p('#productivity-focus-reopen');
-    if(opener)opener.hidden=!state.active_timer;
-    const setting=$p('#productivity-focus-enabled');
-    if(setting)setting.checked=state.settings?.focus_mode_enabled!==false;
     updateBudget();
-    renderFocus();
   }
   function selectedIds() {
     return [...$p('#productivity-priorities').querySelectorAll('select')].map(s=>s.value).filter(Boolean);
@@ -239,6 +247,19 @@
       body[key]=$p('#productivity-'+(key==='if_then'?'if-then':key)).value;
     const result=await mutate('/api/productivity/weekly-review','PATCH',body);
     if(result){$p('#productivity-review-dialog').close();toast('Wochenreview gespeichert.');}
+  }
+  async function finishFocusedTask(){
+    if(!state?.active_timer?.task_id){toast('Zum Abschließen muss eine Aufgabe ausgewählt sein.',true);return false}
+    if(!(await saveResume(true)))return false;
+    const finishedId=state.active_timer.task_id;
+    const stopped=await mutate('/api/timer/stop','POST',{complete_task:true});
+    if(!stopped)return false;
+    toast('Aufgabe abgeschlossen und Session gespeichert.');
+    pendingFinishedReviewId=finishedId;
+    if(typeof openTaskReview==='function'&&state.tasks.some(t=>t.id===finishedId))
+      openTaskReview(finishedId);
+    else {pendingFinishedReviewId=null;showNextSuggestion(finishedId)}
+    return true;
   }
   function renderFocus(){
     const overlay=$p('#productivity-focus-overlay');
@@ -283,12 +304,13 @@
     dialog.showModal();
   }
   function updateProductivityClock(){
-    if(shellReady && state && displayedDay!==localDay(new Date()))renderProductivity();
+    if(document.hidden)return;
     const el=$p('#productivity-focus-clock');
     if(!el||$p('#productivity-focus-overlay')?.hidden||!state?.active_timer)return;
     const seconds=timerTime('focus');
     const pad=n=>String(n).padStart(2,'0');
-    el.textContent=pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60);
+    const value=pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60);
+    if(el.textContent!==value)el.textContent=value;
   }
   function openFocus(){
     if(!state?.active_timer)return;
@@ -296,11 +318,14 @@
     $p('#productivity-focus-overlay').hidden=false;
     $p('#productivity-focus-exit').focus();
     renderFocus();
+    if(typeof syncClock==='function')syncClock();
   }
   function closeFocus(){
     const el=$p('#productivity-focus-overlay');
     if(el)el.hidden=true;
     draftTask=null;draftNote='';
+    if(typeof updateClock==='function')updateClock();
+    if(typeof syncClock==='function')syncClock();
   }
   async function saveResume(silent=false){
     const taskId=state?.active_timer?.task_id;
@@ -317,5 +342,5 @@
     window.openProductivityFocus = openFocus;
     window.closeProductivityFocus = closeFocus;
   }
-  if(typeof module==='object'&&module.exports)module.exports={localDay,weekMonday,plannedMinutes};
+  if(typeof module==='object'&&module.exports)module.exports={localDay,weekMonday,plannedMinutes,eligibleTodayPriorityTasks};
 })();

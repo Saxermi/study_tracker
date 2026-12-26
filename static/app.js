@@ -18,25 +18,28 @@ const ICONS = {
  play:'<path d="m8 5 11 7-11 7V5Z"/>',pause:'<path d="M8 5v14m8-14v14"/>',coffee:'<path d="M4 8h13v5a6.5 6.5 0 0 1-13 0V8Zm13 1h2a2 2 0 0 1 0 4h-2M3 20h17"/>',check:'<path d="m4 12 5 5L20 6"/>',trash:'<path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-5 3v7m4-7v7"/>',flame:'<path d="M12 22c6 0 8-4 8-9 0-3-2-6-5-8 0 4-2 5-3 6-1-4-3-7-4-8C8 8 4 11 4 15c0 4 3 7 8 7Z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',checklist:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 9 2 2 3-3m2 1h4M7 16h11"/>',trend:'<path d="m3 17 6-7 4 4 8-9m-6 0h6v6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 18v3h16v-3"/>',upload:'<path d="M12 17V4M7 9l5-5 5 5M4 17v4h16v-4"/>',tag:'<path d="M12 3H4v8l9 9 8-8-9-9ZM8 8h.01"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m3-15a3 3 0 0 1 0 6m1 9v-2a6 6 0 0 0-3-5.2"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',sparkles:'<path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Zm7 14v5m-3-2.5h6"/>',shield:'<path d="m12 2 9 4v6c0 5-3 8-9 10-6-2-9-5-9-10V6l9-4Zm-4 10 3 3 5-5"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',edit:'<path d="M4 20h4l12-12-4-4L4 16v4Z"/>',book:'<path d="M4 4h7c2 0 3 1 3 3v14c0-2-1-3-3-3H4V4Zm10 3c0-2 1-3 3-3h3v14h-3c-2 0-3 1-3 3"/>',chevron:'<path d="m9 6 6 6-6 6"/>'
 };
 const icon = name => svg(ICONS[name] || ICONS.check);
-const hydrateIcons = () => $$('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon)});
+const hydrateIcons = () => $$('[data-icon]').forEach(el=>{if(el.dataset.iconRendered!==el.dataset.icon){el.innerHTML=icon(el.dataset.icon);el.dataset.iconRendered=el.dataset.icon}});
 let state = null, user = null, currentPage = 'overview', editId = null, modalKind = null, modalTags = new Set(), modalColor = COLORS[0], taskDefaultStatus = 'todo';
-let showTimerNow = Date.now();
-let lastTimingRefresh=0, lastTodayVisibilityRefresh=0, renderIndex=null;
+let lastOverviewMinute=null, renderIndex=null, indexedState=null;
+let lastUiMinute=null,lastCalendarDay=null,renderPending=false,importNoticePending=false,profileEpoch=0,accountEpoch=0,pendingMutations=0;
+const htmlSources=new WeakMap();
+function setText(id,value){const el=$(id);if(!el)return;const text=String(value);if(el.textContent!==text&&(StudyI18n.language!=='en'||el.textContent!==StudyI18n.translate?.(text)))el.textContent=text}
+function setHTML(id,value){const el=$(id);if(!el)return;if(htmlSources.get(el)!==value){el.innerHTML=value;htmlSources.set(el,value)}}
 let reviewDraft = null, reviewPrompt = '', reviewAppliedJson = '';
 let reviewManualFields = new Set();
-let reviewGptDraft=null, reviewGptCleared=false, profileRevision=null;
+let reviewGptDraft=null, reviewGptCleared=false, reviewGptOriginalText='', reviewSaving=false, profileRevision=null;
 
-const api = async (path, method='GET', body=null) => {
- const opts={method,credentials:'same-origin',headers:body===null?{}:{'Content-Type':'application/json'}};
+const api = async (path, method='GET', body=null, signal=null) => {
+ const opts={method,credentials:'same-origin',headers:body===null?{}:{'Content-Type':'application/json'}};if(signal)opts.signal=signal;
  if(body!==null)opts.body=JSON.stringify(body);
  const res=await fetch(path,opts);let data;
  try{data=await res.json()}catch{throw new Error('Unerwartete Serverantwort')}
- if(!res.ok)throw new Error(data.error || `HTTP ${res.status}`);
+ if(!res.ok){const error=new Error(data.error || `HTTP ${res.status}`);error.status=res.status;throw error}
  return data;
 };
 let toastTimeout;
 function toast(message, error=false){const el=$('#toast');el.textContent=message;el.classList.toggle('error',error);el.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('show'),4000)}
-async function mutate(path,method='POST',body={}){try{const result=await api(path,method,body);if(result.state){state=result.state;profileRevision=result.revision??profileRevision;renderAll()}return result}catch(e){toast(e.message,true);return null}}
+async function mutate(path,method='POST',body={}){const owner=accountEpoch;profileEpoch++;pendingMutations++;try{const result=await api(path,method,body);if(owner!==accountEpoch)return null;if(result.state){state=result.state;profileRevision=result.revision??profileRevision;renderAll()}return result}catch(e){toast(e.message,true);return null}finally{pendingMutations--;profileEpoch++}}
 async function refresh(){const r=await api('/api/state');state=r.state;user=r.user;profileRevision=r.revision??null;renderAll()}
 function buildRenderIndex(){
  const byTask=new Map(),children=new Map(),seconds=new Map(),bySubject=new Map(),byTag=new Map();
@@ -60,30 +63,52 @@ function taskParentText(t){const parent=t.parent_id?taskById(t.parent_id):null;r
 function completedRootTasks(){return rootTasks().filter(t=>t.status==='done'&&taskEstimate(t)!=null&&taskSeconds(t)>0)}
 function dateCutoff(days){if(days==='today')return new Date(new Date().setHours(0,0,0,0));if(days==='all')return new Date('2000-01-01');let d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-Number(days)+1);return d}
 function recentSessions(days){const cutoff=dateCutoff(days);return state.sessions.filter(s=>new Date(s.started_at)>=cutoff)}
-function todaySessions(includeActive=true){
- const begin=new Date();begin.setHours(0,0,0,0);const from=begin.getTime(),end=Date.now();
- const list=state.sessions.slice();if(includeActive&&state.active_timer)list.push({...state.active_timer,live:true});
- return list.map(s=>{
-   const spans=StudyTime.focusSpans(s,end);
-   const duration_seconds=spans.reduce((n,x)=>n+Math.max(0,Math.min(x.end,end)-Math.max(x.start,from))/1000*(x.factor??1),0);
-   const break_seconds=(s.breaks||[]).reduce((n,b)=>{
-     const a=new Date(b.started_at).getTime(),z=new Date(b.ended_at).getTime();
-     return n+(Number.isFinite(a)&&Number.isFinite(z)?Math.max(0,Math.min(z,end)-Math.max(a,from))/1000:0);
-   },0)+(s.mode==='break'&&s.mode_since?Math.max(0,(end-Math.max(from,new Date(s.mode_since).getTime()))/1000):0);
-   return {...s,duration_seconds,break_seconds};
- }).filter(s=>s.duration_seconds>0||s.break_seconds>0);
+function sessionsInWindow(from,includeActive=true,end=Date.now()){
+ const rows=StudyTime.completedInWindow(state.sessions,from,end);
+ if(includeActive&&state.active_timer){const live=StudyTime.clipSession({...state.active_timer,live:true},from,end);if(live)rows.push(live)}
+ return rows;
 }
-function periodSessions(period, live=true){return period==='today'?todaySessions(live):period==='week'?sessionForWeek():recentSessions(period)}
+function todaySessions(includeActive=true){
+ const end=Date.now(),begin=new Date(end);begin.setHours(0,0,0,0);
+ return sessionsInWindow(begin.getTime(),includeActive,end);
+}
+function periodSessions(period, live=true){return period==='today'?todaySessions(live):period==='week'?sessionForWeek(live):recentSessions(period)}
 function totalSeconds(sessions,field='duration_seconds'){return sessions.reduce((n,s)=>n+(Number(s[field])||0),0)}
 function sessionCategory(s){return Object.prototype.hasOwnProperty.call(s,'category_tag_id')?s.category_tag_id:((s.tags||[])[0]||null)}
 const isArchivedTask=t=>t.status==='done'&&!!t.completed_at&&Date.now()-new Date(t.completed_at).getTime()>=48*3600000;
 function niceTooltip(text){return escapeHtml(text)}
-function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d}
-function sessionForWeek(){return state.sessions.filter(s=>new Date(s.started_at)>=weekStart())}
+function weekStart(now=Date.now()){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d}
+function sessionForWeek(includeActive=true){const end=Date.now();return sessionsInWindow(weekStart(end).getTime(),includeActive,end)}
 function localTimestamp(){let d=new Date();return dateKey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
-function showPage(page){if(!['overview','today','week','done','board','insights','history','subjects','settings'].includes(page))page='overview';currentPage=page;$$('.page').forEach(p=>p.classList.toggle('visible',p.id==='page-'+page));$$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#crumb-current').textContent={overview:'Übersicht',today:'Heute',week:'Woche',done:'Erfolge',board:'Kanban-Board',insights:'Auswertungen',history:'Lernhistorie',subjects:'Fächer & Ziele',settings:'Einstellungen'}[page];$('#sidebar').classList.remove('open');if(location.hash.slice(1)!==page)history.replaceState(null,'','#'+page);if(page==='insights'){renderInsights();renderTiming()}if(page==='board')renderBoard();if(page==='history')renderHistory();if(page==='today')renderToday();if(page==='week'&&typeof window.renderWeeklyPlanner==='function')window.renderWeeklyPlanner();if(page==='done'&&typeof window.renderAccomplishments==='function')window.renderAccomplishments()}
-function renderAll(){if(!state)return;renderIndex=buildRenderIndex();renderSide();renderSelects();renderTimer();renderOverview();renderToday();if(currentPage==='board')renderBoard();if(currentPage==='insights'){renderInsights();renderTiming()}if(currentPage==='history')renderHistory();renderSubjects();renderSettings();hydrateIcons();if(typeof window.renderProductivity==='function')window.renderProductivity();if(typeof window.renderWeeklyPlanner==='function')window.renderWeeklyPlanner();if(typeof window.renderAccomplishments==='function')window.renderAccomplishments()}
-function renderSide(){const open=state.tasks.filter(t=>t.status!=='done').length;$('#board-side-count').textContent=open;$('#today-side-count').textContent=state.tasks.filter(t=>t.status!=='done'&&isTodayPinned(t)).length;$('#sidebar-subjects').innerHTML=activeSubjects().map(s=>`<div class="sidebar-subject"><i class="subject-dot" style="background:${s.color}"></i>${escapeHtml(s.name)}</div>`).join('')||'<div class="sidebar-subject">Noch keine Fächer</div>';$('#user-name').textContent=user.display_name;$('#user-role').textContent=user.role==='admin'?'Administrator':'Benutzerkonto';$('#avatar').textContent=user.display_name.slice(0,1).toUpperCase()}
+function showPage(page){if(!['overview','today','week','done','board','insights','history','subjects','settings'].includes(page))page='overview';currentPage=page;$$('.page').forEach(p=>p.classList.toggle('visible',p.id==='page-'+page));$$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#crumb-current').textContent={overview:'Übersicht',today:'Heute',week:'Woche',done:'Erfolge',board:'Kanban-Board',insights:'Auswertungen',history:'Lernhistorie',subjects:'Fächer & Ziele',settings:'Einstellungen'}[page];$('#sidebar').classList.remove('open');if(location.hash.slice(1)!==page)history.replaceState(null,'','#'+page);renderVisiblePage()}
+function renderVisiblePage(){
+ if(!state)return;
+ if(document.hidden){renderPending=true;return}
+ if(currentPage==='overview'){renderTimer();renderOverview()}
+ else if(currentPage==='today')renderToday();
+ else if(currentPage==='board')renderBoard();
+ else if(currentPage==='insights'){renderInsights();renderTiming()}
+ else if(currentPage==='history')renderHistory();
+ else if(currentPage==='subjects')renderSubjects();
+ else if(currentPage==='settings')renderSettings();
+ else if(currentPage==='week')window.renderWeeklyPlanner?.();
+ else if(currentPage==='done')window.renderAccomplishments?.();
+ window.renderProductivity?.();
+ if(currentPage==='today')window.renderLectureAttendance?.(true);
+ if(modalKind==='agent-import')renderAgentBuilder();
+ syncClock();
+}
+function renderAll(){
+ if(!state)return;
+ if(indexedState!==state){renderIndex=null;indexedState=null}
+ if(document.hidden){renderPending=true;syncClock();return}
+ if(indexedState!==state){renderIndex=buildRenderIndex();indexedState=state}
+ renderPending=false;
+ lastCalendarDay=dateKey(new Date());lastUiMinute=Math.floor(Date.now()/60000);
+ setText('#today',new Date().toLocaleDateString(StudyI18n.locale(),{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+ renderSide();renderSelects();renderVisiblePage();hydrateIcons();
+}
+function renderSide(){const open=state.tasks.filter(t=>t.status!=='done').length;$('#board-side-count').textContent=open;$('#today-side-count').textContent=state.tasks.filter(t=>t.status!=='done'&&isTodayPinned(t)).length;$('#sidebar-subjects').innerHTML=activeSubjects().map(s=>`<div class="sidebar-subject">${escapeHtml(s.name)}</div>`).join('')||'<div class="sidebar-subject">Noch keine Fächer</div>';$('#user-name').textContent=user.display_name;$('#user-role').textContent=user.role==='admin'?'Administrator':'Benutzerkonto';$('#avatar').textContent=user.display_name.slice(0,1).toUpperCase()}
 function setSelect(id,options,all=false){const select=$(id),prev=select.value;select.innerHTML=(all?'<option value="all">Alle Fächer</option>':'')+options.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');if([...select.options].some(o=>o.value===prev))select.value=prev}
 function renderSelects(){setSelect('#timer-subject',activeSubjects());setSelect('#archive-subject',state.subjects,true);renderCategorySelect();setSelect('#task-filter-subject',state.subjects,true);setSelect('#insights-subject',state.subjects,true);setSelect('#history-subject',state.subjects,true);renderTimerTasks()}
 function renderCategorySelect(){const el=$('#timer-category');if(!el)return;const old=el.value;el.innerHTML='<option value="">Automatisch (Aufgaben-Tag)</option><option value="__none__">Ohne Kategorie</option>'+state.tags.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old}
@@ -92,29 +117,73 @@ function renderTimer(){const a=state.active_timer;const mode=a?.mode;$('#focus-h
  for(const id of ['start','break','break-end','pause','resume','stop','discard'])$('#timer-'+id).hidden = (id==='start'?!!a:id==='break'?!a||mode!=='focus':id==='break-end'?!a||mode!=='break':id==='pause'?!a||mode!=='focus':id==='resume'?!a||mode!=='paused':!a);
  updateClock()}
 function timerTime(mode){const t=state?.active_timer;if(!t)return 0;let seconds=Number(t[mode==='focus'?'focus_seconds':'break_seconds'])||0;if(t.mode===mode&&t.mode_since){seconds+=Math.max(0,Math.floor((Date.now()-new Date(t.mode_since).getTime())/1000))}return seconds}
-function updateClock(){if(!state)return;const focus=timerTime('focus'),br=timerTime('break');let n=state.active_timer?.mode==='break'?br:focus;$('#focus-clock').textContent=`${pad(Math.floor(n/3600))}:${pad(Math.floor(n/60)%60)}:${pad(n%60)}`;$('#focus-amount').textContent=fmt(focus);$('#break-amount').textContent=fmt(br);renderTodayTotals();if(currentPage==='today'&&Date.now()-lastTodayVisibilityRefresh>=60000){lastTodayVisibilityRefresh=Date.now();renderToday()}if(currentPage==='insights'&&state.active_timer&&Date.now()-lastTimingRefresh>=60000){lastTimingRefresh=Date.now();renderTiming()}if(typeof window.updateProductivityClock==='function')window.updateProductivityClock();if(typeof window.renderLectureAttendance==='function')window.renderLectureAttendance()}
+function focusOverlayVisible(){const overlay=$('#productivity-focus-overlay');return !!overlay&&!overlay.hidden}
+function movingTimer(){return state?.active_timer?.mode==='focus'||state?.active_timer?.mode==='break'}
+function updateClock(){
+ if(!state||document.hidden)return;
+ if(currentPage==='overview'&&!focusOverlayVisible()){
+  const focus=timerTime('focus'),br=timerTime('break'),n=state.active_timer?.mode==='break'?br:focus;
+  setText('#focus-clock',pad(Math.floor(n/3600))+':'+pad(Math.floor(n/60)%60)+':'+pad(n%60));
+  setText('#focus-amount',fmt(focus));setText('#break-amount',fmt(br));
+ }
+ if(focusOverlayVisible())window.updateProductivityClock?.();
+}
+function syncClock(){uiClock.sync()}
+function refreshVisibleTime(force=false){
+ if(!state||document.hidden)return;
+ const now=Date.now(),minute=Math.floor(now/60000);
+ if(!force&&minute===lastUiMinute)return;
+ lastUiMinute=minute;
+ const day=dateKey(new Date(now));
+ if(day!==lastCalendarDay){renderAll();return}
+ const moving=movingTimer();
+ // Only inexpensive time-sensitive work on idle ticks; full lists are not
+ // rebuilt unless their contents actually become stale.
+ if(currentPage==='overview'&&(moving||force)){
+  renderTodayTotals();renderWeekTotals();
+  const range=$('#overview-subject-range').value;
+  if(range==='today'||range==='week')renderDistribution();
+  if($('#overview-range').value==='today')renderActivity();
+ }
+ if(currentPage==='today'){
+  if(now>=renderToday.nextExpiry)renderToday();
+  else if(moving||force)renderTodayTotals();
+ }
+ if(currentPage==='insights'&&(moving||force))renderTiming();
+ if(currentPage==='today'||currentPage==='week')window.renderLectureAttendance?.(force);
+}
 async function timerAction(action,taskId=null){if(action==='discard'&&!confirm('Timer ohne Speichern verwerfen?'))return;let payload={};if(action==='start') {if(taskId){payload.task_id=taskId}else{payload={subject_id:$('#timer-subject').value,task_id:$('#timer-task').value||null,title:$('#timer-title').value}}payload.category_tag_id=$('#timer-category').value==='__none__'?null:($('#timer-category').value||(taskId?taskById(taskId)?.tags?.[0]:($('#timer-task').value?taskById($('#timer-task').value)?.tags?.[0]:null))||null);}const result=await mutate('/api/timer/'+action,'POST',payload);if(result){const messages={start:'Fokuszeit gestartet.',pause:'Timer unterbrochen.',resume:'Fokuszeit fortgesetzt.','break-start':'Pause gestartet.','break-end':'Pause beendet. Zurück zum Lernen!',stop:'Session gespeichert – inklusive deiner Pausen.',discard:'Timer verworfen.'};toast(messages[action]);if(action==='stop'||action==='discard')$('#timer-title').value='';if(action==='start'){if(state.settings.focus_mode_enabled!==false&&typeof window.openProductivityFocus==='function')window.openProductivityFocus();else showPage('overview')}if(!state.active_timer&&typeof window.closeProductivityFocus==='function')window.closeProductivityFocus()}}
-function renderOverview(){const week=sessionForWeek();const focus=week.reduce((n,s)=>n+s.duration_seconds,0),br=week.reduce((n,s)=>n+(s.break_seconds||0),0),goal=(state.settings.weekly_goal_minutes||0)*60,progress=goal?Math.min(100,focus/goal*100):0;$('#goal-value').textContent=fmt(focus);$('#goal-target').textContent=goal?fmt(goal):'–';$('#goal-percent').textContent=goal?`${Math.round(progress)} % erreicht`:'Ohne Wochenziel';$('#goal-remain').textContent=goal?(focus<goal?`${fmt(goal-focus)} offen`:'Wochenziel erreicht!'):'Frei einteilbar';$('#goal-bar').style.width=(goal?progress:0)+'%';$('#days-week').textContent=`${new Set(week.map(s=>isoDate(s.started_at))).size} Tage`;const completed=state.tasks.filter(t=>t.status==='done'&&t.completed_at&&new Date(t.completed_at)>=weekStart()).length;$('#completed-week').textContent=`${completed} Aufgaben`;
- $('#kpi-week').textContent=fmt(focus);$('#kpi-today').textContent=fmt(totalSeconds(todaySessions()));$('#kpi-break').textContent=fmt(br);$('#kpi-tasks').textContent=state.tasks.filter(t=>t.status!=='done').length;
+function renderWeekTotals(){lastOverviewMinute=Math.floor(Date.now()/60000);const week=sessionForWeek();const focus=week.reduce((n,s)=>n+s.duration_seconds,0),br=week.reduce((n,s)=>n+(s.break_seconds||0),0),goal=(state.settings.weekly_goal_minutes||0)*60,progress=goal?Math.min(100,focus/goal*100):0;setText('#goal-value',fmt(focus));setText('#goal-target',goal?fmt(goal):'–');setText('#goal-percent',goal?`${Math.round(progress)} % erreicht`:'Ohne Wochenziel');setText('#goal-remain',goal?(focus<goal?`${fmt(goal-focus)} offen`:'Wochenziel erreicht!'):'Frei einteilbar');const width=(goal?progress:0)+'%';if($('#goal-bar').style.width!==width)$('#goal-bar').style.width=width;setText('#days-week',`${new Set(week.flatMap(s=>s.focus_days)).size} Tage`);const completed=state.tasks.filter(t=>t.status==='done'&&t.completed_at&&new Date(t.completed_at)>=weekStart()).length;setText('#completed-week',`${completed} Aufgaben`);
+ setText('#kpi-week',fmt(focus));setText('#kpi-break',fmt(br));
+}
+function renderOverview(){renderWeekTotals();$('#kpi-today').textContent=fmt(totalSeconds(todaySessions()));$('#kpi-tasks').textContent=state.tasks.filter(t=>t.status!=='done').length;
  const done=completedRootTasks();const plan=done.reduce((n,t)=>n+taskEstimate(t)*60,0),actual=done.reduce((n,t)=>n+taskSeconds(t),0);$('#kpi-variance').textContent=done.length&&plan?`${actual>plan?'+':''}${Math.round((actual-plan)/plan*100)} %`:'–';
  const available=state.tasks.filter(t=>t.status!=='done').slice().sort((a,b)=>(a.planned_for===dateKey(new Date())?-3:0)-(b.planned_for===dateKey(new Date())?-3:0)||(a.status==='doing'?-2:0)-(b.status==='doing'?-2:0)).slice(0,3);
  $('#overview-task-list').innerHTML=available.map(t=>`<div class="preview-row"><span class="preview-icon">${icon('checklist')}</span><div class="preview-main"><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(subject(t.subject_id)?.name||'Fach')} · <span>${taskEstimateText(t)}${taskEstimate(t)==null?'':' geschätzt'}</span></small></div><span class="preview-value">${fmt(t.parent_id?secondsByTask(t.id):taskSeconds(t))}</span></div>`).join('')||'<div class="empty">Noch keine Aufgaben. Erstelle deine erste Karte im Kanban-Board.</div>';
  $('#recent-sessions').innerHTML=state.sessions.slice().sort((a,b)=>b.started_at.localeCompare(a.started_at)).slice(0,3).map(s=>`<div class="preview-row"><span class="preview-icon">${icon('clock')}</span><div class="preview-main"><strong>${escapeHtml(s.title||taskById(s.task_id)?.title||'Lerneinheit')}</strong><small>${escapeHtml(subject(s.subject_id)?.name||'Fach')} · ${formatDate(s.started_at)}</small></div><span class="preview-value">${fmt(s.duration_seconds)}</span></div>`).join('')||'<div class="empty">Noch keine Lernzeiten gespeichert.</div>';
  renderActivity();renderDistribution()}
 function renderActivity(){const n=$('#overview-range').value;const sessions=state.sessions;let bars=[];let label='';if(n==='today'){label='Heute · nach tatsächlicher Fokuszeit';
-   const model=StudyTime.accumulate([...state.sessions,...(state.active_timer?[state.active_timer]:[])],'today',Date.now());
+   const now=Date.now(),start=new Date(now);start.setHours(0,0,0,0);
+   const completed=StudyTime.completedCandidates(state.sessions,start.getTime(),now);
+   const model=StudyTime.accumulate([...completed,...(state.active_timer?[state.active_timer]:[])],'today',now);
    bars=model.values.map((secs,h)=>({label:`${pad(h)}h`,secs}));
  }
  else if(n==='365') {label='Letzte 12 Monate';for(let i=11;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;bars.push({label:d.toLocaleDateString(StudyI18n.locale(),{month:'short'}),secs:sessions.filter(s=>isoDate(s.started_at).startsWith(k)).reduce((a,s)=>a+s.duration_seconds,0)})}}
  else if(n==='90'){label='Letzte 13 Wochen';const start=weekStart();for(let i=12;i>=0;i--){const beginning=new Date(start);beginning.setDate(beginning.getDate()-7*i);const end=new Date(beginning);end.setDate(end.getDate()+7);bars.push({label:`${StudyI18n.language==='en'?'W':'KW'} ${Math.ceil(((beginning-new Date(beginning.getFullYear(),0,1))/86400000+new Date(beginning.getFullYear(),0,1).getDay()+1)/7)}`,secs:sessions.filter(s=>{const date=new Date(s.started_at);return date>=beginning&&date<end}).reduce((a,s)=>a+s.duration_seconds,0)})}}
  else {label=`Letzte ${n} Tage`;for(let i=Number(n)-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=dateKey(d);bars.push({label:n==='30'?`${d.getDate()}.`:d.toLocaleDateString(StudyI18n.locale(),{weekday:'short'}).slice(0,2),secs:sessions.filter(s=>isoDate(s.started_at)===key).reduce((a,s)=>a+s.duration_seconds,0)})}}
  $('#activity-chart').style.gridTemplateColumns=`repeat(${bars.length},minmax(0,1fr))`;let max=Math.max(...bars.map(b=>b.secs),3600);$('#activity-chart').innerHTML=bars.map(b=>`<div class="chart-bar-wrap" tabindex="0" data-chart-tip="${niceTooltip(b.label+' · '+fmt(b.secs))}"><div class="chart-bar ${b.secs?'':'empty'}" style="height:${Math.max(b.secs/max*150,4)}px"></div><div class="chart-day">${escapeHtml(b.label)}</div></div>`).join('');$('#chart-description').textContent=label}
-function renderDistribution(){const range=$('#overview-subject-range').value;const sessions=periodSessions(range);let sum=0;let parts=state.subjects.map(s=>{const sec=sessions.filter(r=>r.subject_id===s.id).reduce((n,r)=>n+r.duration_seconds,0);sum+=sec;return {subject:s,sec}}).filter(x=>x.sec).sort((a,b)=>b.sec-a.sec);$('#donut-total').textContent=fmt(sum);let at=0;const gradient=parts.map(p=>{const from=at;at+=p.sec/Math.max(sum,1)*100;return `${p.subject.color} ${from}% ${at}%`}).join(', ');$('#donut').style.background=sum?`conic-gradient(${gradient})`:'#eeedf7';$('#subject-legend').innerHTML=parts.map(p=>`<div class="legend-line" tabindex="0" data-chart-tip="${niceTooltip(p.subject.name+' · '+fmt(p.sec)+' · '+(100*p.sec/sum).toFixed(1)+' %')}"><i style="background:${p.subject.color}"></i><span>${escapeHtml(p.subject.name)}</span><b>${fmt(p.sec)}</b></div>`).join('')||'<p class="empty">Noch keine Lernzeit.</p>'}
-function renderTodayTotals(){if(!state)return;const sessions=todaySessions();const focus=totalSeconds(sessions);const breaks=totalSeconds(sessions,'break_seconds');
- if($('#kpi-today'))$('#kpi-today').textContent=fmt(focus);
- if($('#today-focus-total'))$('#today-focus-total').textContent=fmt(focus);
- if($('#today-break-total'))$('#today-break-total').textContent=fmt(breaks)+' Pausen';
- if($('#today-subject-summary')){$('#today-subject-summary').innerHTML=state.subjects.map(s=>({name:s.name,color:s.color,time:totalSeconds(sessions.filter(x=>x.subject_id===s.id))})).filter(s=>s.time>0).sort((a,b)=>b.time-a.time).map(s=>`<span class="today-subject-pill"><i style="background:${s.color}"></i>${escapeHtml(s.name)} <strong>${fmt(s.time)}</strong></span>`).join('')||'<span class="muted">Noch keine Lernzeit heute.</span>'}}
+function renderDistribution(){const range=$('#overview-subject-range').value;const sessions=periodSessions(range);let sum=0;const totals=new Map();for(const r of sessions)totals.set(r.subject_id,(totals.get(r.subject_id)||0)+r.duration_seconds);let parts=state.subjects.map(s=>{const sec=totals.get(s.id)||0;sum+=sec;return {subject:s,sec}}).filter(x=>x.sec).sort((a,b)=>b.sec-a.sec);setText('#donut-total',fmt(sum));let at=0;const gradient=parts.map(p=>{const from=at;at+=p.sec/Math.max(sum,1)*100;return `${p.subject.color} ${from}% ${at}%`}).join(', ');const background=sum?`conic-gradient(${gradient})`:'#eeedf7';if($('#donut').style.background!==background)$('#donut').style.background=background;setHTML('#subject-legend',parts.map(p=>`<div class="legend-line" tabindex="0" data-chart-tip="${niceTooltip(p.subject.name+' · '+fmt(p.sec)+' · '+(100*p.sec/sum).toFixed(1)+' %')}"><i style="background:${p.subject.color}"></i><span>${escapeHtml(p.subject.name)}</span><b>${fmt(p.sec)}</b></div>`).join('')||'<p class="empty">Noch keine Lernzeit.</p>')}
+function renderTodayTotals(){
+ if(!state)return;const sessions=todaySessions(),focus=totalSeconds(sessions);
+ if(currentPage==='overview'){setText('#kpi-today',fmt(focus));return}
+ if(currentPage!=='today')return;
+ setText('#today-focus-total',fmt(focus));setText('#today-break-total',fmt(totalSeconds(sessions,'break_seconds'))+' Pausen');
+ const bySubject=new Map();
+ for(const s of sessions)bySubject.set(s.subject_id,(bySubject.get(s.subject_id)||0)+s.duration_seconds);
+ const summary=state.subjects.map(s=>({name:s.name,color:s.color,time:bySubject.get(s.id)||0})).filter(s=>s.time>0).sort((a,b)=>b.time-a.time)
+   .map(s=>'<span class="today-subject-pill"><i style="background:'+s.color+'"></i>'+escapeHtml(s.name)+' <strong>'+fmt(s.time)+'</strong></span>').join('')||'<span class="muted">Noch keine Lernzeit heute.</span>';
+ setHTML('#today-subject-summary',summary);
+}
 function isTodayPinned(t){return !!t?.planned_for && t.planned_for<=dateKey(new Date())}
 // Keep incomplete selected work across midnight, but only keep completions on Today for 24 hours.
 // The saved pin stays in the profile so reopening a task restores it to Today.
@@ -136,6 +205,7 @@ function todayButton(t){const active=isTodayPinned(t);return `<button type="butt
 function renderToday(){
  renderTodayTotals();
  const {pending,recentDone}=todayTaskGroups(state.tasks);
+ renderToday.nextExpiry=recentDone.reduce((earliest,t)=>Math.min(earliest,new Date(t.completed_at).getTime()+86400000),Infinity);
  const forEstimate=pending.filter(t=>!t.parent_id||!isTodayPinned(taskById(t.parent_id)));
  const minutes=forEstimate.reduce((a,t)=>a+(taskEstimate(t)||0),0);
  const en=StudyI18n.language==='en';
@@ -278,9 +348,13 @@ function renderAgentBuilder(){
  parentSelect.value=parents.some(t=>t.id===oldParent)?oldParent:'';
  sourceSelect.innerHTML=W.sourceOptions(lang).map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join('');
  sourceSelect.value=W.sourceKeys.includes(oldSource)?oldSource:'email';
- const labels=de?{title:'Import-Assistent · Agentenanleitung',sub:'Fach und optional Hauptaufgabe wählen. Quelle auswählen und die Anleitung kopieren.',subject:'Ziel-Fach / Modul',parent:'Bestehende Hauptaufgabe (optional)',source:'Quelle / Anleitungstyp',preview:'Agentenanleitung (Markdown)',copy:'Anleitung kopieren',download:'Markdown speichern',hint:'Das Ergebnis als Aufgaben-JSON importieren oder in den Polybox-Eingangsordner legen. Kein automatischer Zugriff auf E-Mails.',missing:'Wähle ein bestehendes Fach, damit der Agent eine gültige ID erhält.'}:{title:'Import assistant · Agent instructions',sub:'Choose a subject and optionally an existing parent task, then copy the source-specific instructions.',subject:'Target subject / module',parent:'Existing parent task (optional)',source:'Source / instruction type',preview:'Agent instructions (Markdown)',copy:'Copy instructions',download:'Save Markdown',hint:'Import the resulting tasks JSON above or place it in your private Polybox inbox. Emails are not fetched automatically.',missing:'Select an existing subject so the agent receives a valid ID.'};
+ const labels=de?{title:'Import-Assistent · Agentenanleitung',sub:'Fach und optional Hauptaufgabe wählen. Quelle auswählen und die Anleitung kopieren.',subject:'Ziel-Fach / Modul',parent:'Bestehende Hauptaufgabe (optional)',source:'Quelle / Anleitungstyp',preview:'Agentenanleitung (Markdown)',copy:'Anleitung kopieren',download:'Markdown speichern',hint:'Antwort unten direkt einfügen, als JSON-Datei hochladen oder in den Polybox-Eingangsordner legen. Kein automatischer Zugriff auf E-Mails.',missing:'Wähle ein bestehendes Fach, damit der Agent eine gültige ID erhält.'}:{title:'Import assistant · Agent instructions',sub:'Choose a subject and optionally an existing parent task, then copy the source-specific instructions.',subject:'Target subject / module',parent:'Existing parent task (optional)',source:'Source / instruction type',preview:'Agent instructions (Markdown)',copy:'Copy instructions',download:'Save Markdown',hint:'Paste the response below, upload a JSON file or use your private Polybox inbox. Emails are not fetched automatically.',missing:'Select an existing subject so the agent receives a valid ID.'};
  for(const [id,key] of [['agent-title','title'],['agent-subtitle','sub'],['agent-subject-label','subject'],['agent-parent-label','parent'],['agent-source-label','source'],['agent-preview-label','preview'],['agent-import-hint','hint']])$('#'+id).textContent=labels[key];
  $('#agent-copy').textContent=labels.copy;$('#agent-download').textContent=labels.download;
+ $('#agent-paste-title').textContent=de?'Bot-Antwort direkt einfügen':'Paste agent response';
+ $('#agent-paste-hint').textContent=de?'Rohes JSON oder den vollständigen JSON-Codeblock einfügen. Es gilt dieselbe Importprüfung wie beim Datei-Upload.':'Paste raw JSON or the complete JSON code block. The same validation as file upload applies.';
+ $('#agent-paste-json').placeholder=de?'JSON-Antwort hier einfügen …':'Paste JSON response here…';
+ $('#agent-paste-submit').textContent=de?'JSON direkt importieren':'Import pasted JSON';
  const parent=parents.find(t=>t.id===parentSelect.value)||null;
  const semester=state.semesters.find(x=>x.id===selected?.semester_id)||null;
  $('#agent-selected-context').textContent=selected?`${de?'Fach-ID':'Subject ID'}: ${selected.id}${parent?'  ·  '+(de?'Hauptaufgaben-ID':'Parent task ID')+': '+parent.id:''}`:labels.missing;
@@ -298,9 +372,68 @@ function downloadAgentInstructions(){
  const blob=new Blob([content],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download=`studytracker-import-${source}-${lang}.md`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function renderSettings(){$('#weekly-goal').value=state.settings.weekly_goal_minutes==null?'':state.settings.weekly_goal_minutes/60;$('#tags-container').innerHTML=state.tags.map(t=>`<div class="tag-item">${escapeHtml(t.name)}<button data-tag-delete="${t.id}" title="Tag löschen">×</button></div>`).join('')||'<span class="tiny-note">Noch keine Tags.</span>';$('#inbox-path').textContent=`data/inbox/${user.username}/`;
+async function importPastedTasks(){
+ const field=$('#agent-paste-json'),button=$('#agent-paste-submit'),status=$('#agent-paste-status');
+ if(button.disabled||!user)return;
+ const original=field.value,owner=user.id??user.username;
+ const en=StudyI18n.language==='en';
+ let body;
+ try{body=StudyImportWizard.parseTaskImport(original)}
+ catch(e){status.textContent=(en?'Invalid JSON: ':'Ungültiges JSON: ')+e.message;status.dataset.error='true';return}
+ button.disabled=true;field.readOnly=true;status.dataset.error='false';status.textContent=en?'Importing…':'Import läuft …';
+ try{
+  const result=await mutate('/api/import/tasks','POST',body);
+  if((user?.id??user?.username)!==owner)return;
+  if(!result){status.dataset.error='true';status.textContent=en?'Import failed. See the error message; your JSON was kept.':'Import fehlgeschlagen. Siehe Fehlermeldung; dein JSON bleibt erhalten.';return}
+  if(field.value===original)field.value='';
+  const message=en?result.added+' tasks imported, '+result.skipped+' duplicates skipped.':result.added+' Aufgaben importiert, '+result.skipped+' Duplikate übersprungen.';
+  status.textContent=message;toast(message);
+ }finally{button.disabled=false;field.readOnly=false}
+}
+function showPasswordControls(){
+ const checkbox=$('#account-password-required');if(!checkbox||!user)return;
+ const current=!!user.password_required,wants=checkbox.checked,changing=wants!==current;
+ const oldWrap=$('#account-password-current-wrap'),newWrap=$('#account-password-new-wrap');
+ oldWrap.hidden=!changing||wants;newWrap.hidden=!changing||!wants;
+ $('#account-password-current').required=changing&&!wants;
+ $('#account-password-new').required=changing&&wants;
+ const en=StudyI18n.language==='en';
+ $('#account-security-current').textContent=en
+  ?(current?'Your account currently requires a password.':'Your account currently allows sign-in without a password.')
+  :(current?'Dieses Konto ist momentan mit Passwort geschützt.':'Dieses Konto kann momentan ohne Passwort geöffnet werden.');
+ $('#account-password-warning').textContent=en
+  ?'Without a password, anyone who can reach this local app can access your profile. Polybox files are not encrypted by this setting.'
+  :'Ohne Passwort kann jeder mit Zugriff auf diese lokale App dein Profil öffnen. Polybox-Dateien werden durch diese Einstellung nicht verschlüsselt.';
+}
+async function savePasswordChoice(event){
+ event.preventDefault();
+ if(!user)return;
+ const checkbox=$('#account-password-required'),desired=checkbox.checked;
+ if(desired===!!user.password_required){toast(StudyI18n.language==='en'?'No change to save.':'Keine Änderung zu speichern.');return}
+ const body={password_required:desired};
+ if(desired)body.new_password=$('#account-password-new').value;
+ else body.current_password=$('#account-password-current').value;
+ const button=$('#account-password-form button[type="submit"]');button.disabled=true;
+ try{
+  const result=await api('/api/auth/password','PATCH',body);
+  user={...user,...result.user};
+  $('#account-password-current').value='';$('#account-password-new').value='';
+  checkbox.checked=!!user.password_required;
+  showPasswordControls();
+  toast(StudyI18n.language==='en'?'Sign-in protection updated.':'Anmeldeschutz aktualisiert.');
+ }catch(e){toast(e.message,true)}
+ finally{button.disabled=false}
+}
+async function renderSettings(){
+ $('#account-password-required').checked=!!user.password_required;showPasswordControls();
+ $('#weekly-goal').value=state.settings.weekly_goal_minutes==null?'':state.settings.weekly_goal_minutes/60;$('#tags-container').innerHTML=state.tags.map(t=>`<div class="tag-item">${escapeHtml(t.name)}<button data-tag-delete="${t.id}" title="Tag löschen">×</button></div>`).join('')||'<span class="tiny-note">Noch keine Tags.</span>';$('#inbox-path').textContent=`data/inbox/${user.username}/`;
  $('#user-create-form').hidden=user.role!=='admin';$('#admin-hint').hidden=user.role==='admin';if(user.role==='admin'){try{const {users}=await api('/api/users');$('#user-list').innerHTML=users.map(u=>`<div class="user-item"><span class="user-circle">${escapeHtml(u.display_name[0])}</span><strong>${escapeHtml(u.display_name)}</strong><span>@${escapeHtml(u.username)}</span><span class="badge">${u.role==='admin'?'Admin':'User'}</span></div>`).join('')}catch(e){$('#user-list').textContent=e.message}}else $('#user-list').innerHTML=`<div class="user-item"><span class="user-circle">${escapeHtml(user.display_name[0])}</span><strong>${escapeHtml(user.display_name)}</strong><span>@${escapeHtml(user.username)}</span></div>`;renderAgentBuilder();}
-function modalClose(){$('#modal-layer').hidden=true;$('#modal-content').innerHTML='';modalKind=null;editId=null}
+function modalClose(){
+ const finishedReview=modalKind==='exercise-review'?editId:null;
+ $('#modal-layer').hidden=true;$('#modal-content').innerHTML='';modalKind=null;editId=null;
+ if(finishedReview&&typeof CustomEvent==='function'&&typeof document.dispatchEvent==='function')
+  document.dispatchEvent(new CustomEvent('studytracker:assessment-closed',{detail:{taskId:finishedReview}}));
+}
 function modalOpen(kind,title,eyebrow,html){modalKind=kind;$('#modal-title').textContent=title;$('#modal-eyebrow').textContent=eyebrow;$('#modal-content').innerHTML=html;$('#modal-layer').hidden=false}
 function subjectOptions(selected=null){return activeSubjects().concat(state.subjects.filter(s=>s.archived&&s.id===selected)).map(s=>`<option value="${escapeHtml(s.id)}" ${s.id===selected?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}
 function modalTagHtml(){return state.tags.map(t=>`<button type="button" class="tag-select ${modalTags.has(t.id)?'selected':''}" data-modal-tag="${t.id}">${escapeHtml(t.name)}</button>`).join('')||'<small>Noch keine Tags vorhanden.</small>'}
@@ -319,14 +452,7 @@ function scoreButtons(field, start, lang){
  const opts=[null,...Array.from({length:6-start},(_,i)=>i+start)];
  return `<div class="review-score-group" role="group" aria-label="${escapeHtml(lang[field])}">${opts.map(v=>`<button type="button" class="review-score ${chosen===v?'selected':''}" data-review-score="${field}" data-review-value="${v===null?'':v}" aria-pressed="${chosen===v}">${v===null?'—':v}</button>`).join('')}</div><div class="review-ends"><small>${start===0?escapeHtml(lang.zero):'1'}</small><small>${start===0?'5':'5'}</small></div>`;
 }
-function reviewPromptFor(t,lang){
- const en=StudyI18n.language==='en',fence=String.fromCharCode(96).repeat(3);
- const output={difficulty:3,outcome:'partial',issue:'approach',issues:['approach','concept'],help_total:4,help_chatgpt:4,chatgpt_interventions:['hint','guiding_questions'],strength:'I identified the constraints.',weakness:'I needed guidance finding the pivot.',skill_gap:'Pivot selection',next_action:'Retry one example without hints.'};
- const rules=en
- ? 'Return EXACTLY one copyable fenced JSON code block, no prose. JSON fields are case-sensitive: difficulty INTEGER 1-5 (1 straightforward, 2 routine, 3 multi-step, 4 difficult non-obvious, 5 exceptional synthesis; never "high"/"medium"/"low"), outcome STRING correct/partial/incorrect or null, issue STRING concept/approach/calculation/implementation/instructions/careless/time/verification or null, issues ARRAY with 0-3 distinct issue codes and including issue if set, help_total and help_chatgpt INTEGERS 0-5 or null (0 none, 1 brief nudge, 2 small guidance, 3 several hints, 4 extensive assistance, 5 near-complete solution; ChatGPT help <= total help), chatgpt_interventions ARRAY with 0-3 distinct codes from verification/hint/guiding_questions/concept_explanation/approach_selection/step_by_step/debugging/calculation/code_generation/full_solution/error_identification, strength and weakness STRINGS max 200 characters or null, skill_gap STRING max 100 or null, next_action STRING max 160 or null. Unknown scalars = null; unknown lists = []. No invented claims, extra fields or translated JSON keys.'
- : 'Antworte mit genau einem kopierbaren JSON-Codeblock ohne Text. Exakte Feldnamen: difficulty GANZZAHL 1-5 (1 direkt, 2 Routine, 3 mehrstufig, 4 schwierig/nicht offensichtlich, 5 aussergewöhnlich anspruchsvoll; niemals high/medium/low), outcome STRING correct/partial/incorrect oder null, issue STRING concept/approach/calculation/implementation/instructions/careless/time/verification oder null, issues LISTE mit 0-3 verschiedenen Codes und issue muss enthalten sein, help_total und help_chatgpt GANZZAHLEN 0-5 oder null (0 keine, 1 winziger Hinweis, 2 etwas Hilfe, 3 mehrere Hinweise, 4 umfangreiche Hilfe, 5 fast vollständige Lösung; ChatGPT-Hilfe <= Gesamthilfe), chatgpt_interventions LISTE aus höchstens drei verschiedenen Codes verification/hint/guiding_questions/concept_explanation/approach_selection/step_by_step/debugging/calculation/code_generation/full_solution/error_identification, strength und weakness STRINGS maximal 200 Zeichen oder null, skill_gap STRING max 100 oder null, next_action STRING max 160 oder null. Unbekannte Einzelwerte null, unbelegte Listen []. Keine erfundenen Angaben, zusätzlichen oder übersetzten Schlüssel.';
- return [rules,'',fence+'json',JSON.stringify(output,null,2),fence,'',(en?'Exercise: ':'Übung: ')+(t.title||'-'),(en?'Details: ':'Beschreibung: ')+(t.description||'-'),en?'Paste your task, solution and relevant chat:':'Aufgabe, Lösung und relevanten Chat einfügen:','[ ... ]'].join('\n');
-}
+function reviewPromptFor(t,lang){return StudyExerciseReview.buildReviewPrompt(t,StudyI18n.language)}
 function renderReviewControls(){
  const l=reviewLang(), host=$('#review-fields');if(!host)return;
  host.innerHTML=`<label class="review-field">${l.difficulty}${scoreButtons('difficulty',1,l)}</label>
@@ -339,9 +465,9 @@ function renderReviewControls(){
 /* v4.3: human answers and GPT suggestions remain distinct. */
 function gptAssessmentFromDialog(){
  const raw=$('#review-json')?.value.trim()||'';
- if(!raw)return {data:reviewGptCleared?null:reviewGptDraft,error:null};
- try{return {data:StudyExerciseReview.parseFeedback(raw),error:null}}
- catch(e){return {data:null,error:e.message}}
+ if(!raw)return {data:reviewGptCleared?null:reviewGptDraft,error:null,saved:!reviewGptCleared&&!!reviewGptDraft};
+ try{return {data:StudyExerciseReview.parseFeedback(raw),error:null,saved:!!reviewGptDraft&&!reviewGptCleared&&raw===reviewGptOriginalText}}
+ catch(e){return {data:null,error:e.message,saved:false}}
 }
 function assessmentLabel(key,value){
  const en=StudyI18n.language==='en';
@@ -353,7 +479,19 @@ function assessmentLabel(key,value){
 function renderReviewComparison(){
  const host=$('#review-source-comparison');if(!host||!reviewDraft)return;
  const en=StudyI18n.language==='en',g=gptAssessmentFromDialog();
- const source=$('#review-gpt-status');if(source){source.textContent=g.error?(en?'JSON error: ':'JSON-Fehler: ')+g.error:($('#review-json')?.value.trim()?(en?'GPT preview — Save to keep it':'GPT-Vorschau — zum Sichern speichern'):(g.data?(en?'Saved GPT feedback':'Gespeichertes GPT-Feedback'):(en?'No GPT feedback yet':'Noch kein GPT-Feedback')));source.classList.toggle('error',!!g.error)}
+ const source=$('#review-gpt-status');
+ if(source){
+  const entered=!!$('#review-json')?.value.trim(),corePresent=REVIEW_FIELDS.some(k=>g.data?.[k]!=null);
+  let message=g.error?(en?'JSON error: ':'JSON-Fehler: ')+g.error
+   :reviewGptCleared&&!entered?(en?'GPT feedback will be removed when you save.':'GPT-Feedback wird beim Speichern gelöscht.')
+   :g.saved?(en?'Saved GPT feedback — stored separately from yours.':'Gespeichertes GPT-Feedback – getrennt von deiner Bewertung.')
+   :entered?(en?'Unsaved GPT preview — click Save GPT feedback below.':'Ungesicherte GPT-Vorschau – unten GPT-Feedback speichern.')
+   :g.data?(en?'Saved GPT feedback.':'Gespeichertes GPT-Feedback.')
+   :(en?'No GPT feedback yet.':'Noch kein GPT-Feedback.');
+  if(!g.error&&g.data&&!corePresent)message+=' '+(en?'No difficulty, outcome, issue or help ratings were supplied; those comparison cells are blank. Other feedback can still be saved.':'Keine Schwierigkeit, kein Ergebnis, Hauptproblem oder Hilfebewertungen vorhanden; diese Vergleichsfelder bleiben leer. Andere Angaben lassen sich trotzdem speichern.');
+  if(source.textContent!==message)source.textContent=message;
+  source.classList.toggle('error',!!g.error);
+ }
  const keys=REVIEW_FIELDS,labels=reviewLang();const cols=en?['My rating','ChatGPT rating']:['Meine Bewertung','ChatGPT-Bewertung'];
  host.innerHTML='<h3>'+(en?'Compare assessments':'Bewertungen vergleichen')+'</h3><div class="review-compare-head"><span></span><strong>'+cols[0]+'</strong><strong>'+cols[1]+'</strong><span></span></div>'+keys.map(k=>{
   const mine=reviewDraft[k],other=g.data?.[k]??null;
@@ -368,16 +506,17 @@ function enhanceReviewDialog(task){
  rating.classList.add('review-self-fields');
  const ai=form.querySelector('.review-ai');ai.open=true;
  ai.querySelector('summary').textContent=en?'2 · ChatGPT’s assessment':'2 · ChatGPT-Einschätzung';
- const old=ai.querySelector('.inside-hint');if(old)old.textContent=en?'GPT feedback is saved separately. It never silently replaces your values.':'GPT-Feedback wird separat gespeichert und ersetzt deine Werte nicht.';
+ const old=ai.querySelector('.inside-hint');if(old)old.textContent=en?'GPT feedback is saved separately after clicking Save. Your own rating is never replaced automatically.':'GPT-Feedback wird erst nach Klick auf Speichern separat abgelegt; deine Bewertung bleibt unverändert.';
  const prompt=$('#review-prompt');const details=document.createElement('details');details.className='review-prompt-details';
  const summary=document.createElement('summary');summary.textContent=en?'Show copyable prompt':'Kopierbaren Prompt anzeigen';details.append(summary);prompt.before(details);details.append(prompt);
  const paste=$('#review-json');paste.placeholder=en?'Paste actual ChatGPT JSON here…':'Tatsächliches ChatGPT-JSON hier einfügen…';
- const sample=JSON.stringify({difficulty:3,outcome:'partial',issue:'concept',help_total:4,help_chatgpt:4},null,2);
- paste.parentElement.insertAdjacentHTML('afterend','<div id="review-gpt-status" role="status" aria-live="polite"></div><div class="review-gpt-actions"><button type="button" class="btn outline" id="review-clear-gpt">'+(en?'Clear saved GPT feedback':'GPT-Feedback löschen')+'</button></div><details class="review-example"><summary>'+(en?'Example JSON (not saved)':'JSON-Beispiel (nicht gespeichert)')+'</summary><pre>'+escapeHtml(sample)+'</pre></details>');
+ const sample=JSON.stringify({difficulty:3,outcome:'partial',issue:'approach',issues:['approach'],help_total:2,help_chatgpt:2,chatgpt_interventions:['hint']},null,2);
+ paste.parentElement.insertAdjacentHTML('afterend','<div id="review-gpt-status" role="status" aria-live="polite"></div><div class="review-gpt-actions"><button type="submit" class="btn primary" id="review-save-gpt">'+(en?'Save GPT feedback':'GPT-Feedback speichern')+'</button><button type="button" class="btn outline" id="review-clear-gpt">'+(en?'Clear saved GPT feedback':'GPT-Feedback löschen')+'</button></div><details class="review-example"><summary>'+(en?'Example JSON (not saved)':'JSON-Beispiel (nicht gespeichert)')+'</summary><pre>'+escapeHtml(sample)+'</pre></details>');
  const apply=$('#review-apply');if(apply)apply.remove();
  form.querySelector('.modal-actions').insertAdjacentHTML('beforebegin','<section id="review-source-comparison" class="review-source-comparison"></section>');
  reviewGptDraft=task.exercise_review_gpt||null;reviewGptCleared=false;
- if(reviewGptDraft)paste.value=JSON.stringify(reviewGptDraft,null,2);
+ reviewGptOriginalText=reviewGptDraft?JSON.stringify(reviewGptDraft,null,2):'';
+ if(reviewGptDraft)paste.value=reviewGptOriginalText;
  renderReviewComparison();
 }
 
@@ -417,18 +556,40 @@ function openSubject(id=null){const s=id?subject(id):null;editId=id;modalColor=s
 
 function openSession(id=null){const s=id?state.sessions.find(x=>x.id===id):null;editId=id;modalTags=new Set(s?.tags||[]);const start=s?new Date(s.started_at):new Date(),date=dateKey(start),time=`${pad(start.getHours())}:${pad(start.getMinutes())}`;modalOpen('session',s?'Lerneinheit bearbeiten':'Zeit nachtragen','DEIN LERNJOURNAL',`<form id="session-form" class="modal-form"><div class="form-grid"><label>Fach<select id="f-s-subject">${subjectOptions(s?.subject_id||activeSubjects()[0]?.id)}</select></label><label>Aufgabe (optional)<select id="f-s-task"></select></label><label class="form-full">Titel<input id="f-s-title" value="${escapeHtml(s?.title||'')}" maxlength="180" placeholder="Was hast du gelernt?"></label><label>Datum<input id="f-s-date" type="date" required value="${date}"></label><label>Startzeit<input id="f-s-time" type="time" required value="${time}"></label><label>Fokus-Minuten<input id="f-s-minutes" type="number" required min="1" max="1440" value="${s?Math.round(s.duration_seconds/60):45}"></label><label>Kategorie<select id="f-s-category"><option value="">Ohne Kategorie</option>${state.tags.map(t=>`<option value="${escapeHtml(t.id)}" ${(s?(Object.prototype.hasOwnProperty.call(s,'category_tag_id')?s.category_tag_id:(s.tags||[])[0]):null)===t.id?'selected':''}>${escapeHtml(t.name)}</option>`).join('')}</select></label><div class="form-full"><label>Tags</label><div class="modal-tag-list" id="modal-tags">${modalTagHtml()}</div></div><label class="form-full">Notizen<textarea id="f-s-notes" maxlength="3000">${escapeHtml(s?.notes||'')}</textarea></label></div>${s?.break_seconds?`<div class="break-detail"><strong>${s.breaks?.length||0} Lernpause(n) · ${fmt(s.break_seconds)} gesamt</strong>${(s.breaks||[]).map((b,i)=>`<div><span>Pause ${i+1}</span><span>${new Date(b.started_at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})} – ${new Date(b.ended_at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}</span><b>${fmt(b.duration_seconds)}</b></div>`).join('')}<small>Beim Bearbeiten bleiben diese Pausen unverändert.</small></div>`:''}<div class="modal-actions">${s?'<button type="button" class="btn danger" id="delete-modal-session">Löschen</button>':''}<span class="spacer"></span><button type="button" class="btn outline" data-modal-cancel>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></div></form>`);populateSessionTasks(s?.task_id||null);$('#f-s-title').focus()}
 function populateSessionTasks(selected=null){const sid=$('#f-s-subject')?.value;if(!sid)return;$('#f-s-task').innerHTML='<option value="">Ohne Aufgabe</option>'+state.tasks.filter(t=>t.subject_id===sid).map(t=>`<option value="${t.id}">${escapeHtml(t.title)}</option>`).join('');if(selected)$('#f-s-task').value=selected}
+async function saveExerciseReview(){
+ if(reviewSaving)return false;
+ const g=gptAssessmentFromDialog(),en=StudyI18n.language==='en';
+ if(g.error){renderReviewComparison();toast((en?'Cannot save GPT feedback: ':'GPT-Feedback kann nicht gespeichert werden: ')+g.error,true);return false}
+ reviewSaving=true;
+ const buttons=[...document.querySelectorAll('#review-form button[type="submit"]')];
+ buttons.forEach(el=>{el.disabled=true});
+ const taskId=editId;
+ try{
+  const result=await mutate('/api/tasks/'+taskId+'/review','PATCH',{self:reviewDraft,gpt:g.data});
+  if(!result)return false;
+  const saved=result.state?.tasks?.find(t=>t.id===taskId)?.exercise_review_gpt??null;
+  if(!StudyExerciseReview.matchesPersistedFeedback(g.data,saved)){
+   const message=en?'GPT assessment was not confirmed in the saved task. Keep this dialog open and retry or report the error.':'GPT-Einschätzung wurde in der gespeicherten Aufgabe nicht bestätigt. Dialog geöffnet lassen und erneut versuchen oder Fehler melden.';
+   const source=$('#review-gpt-status');if(source){source.textContent=message;source.classList.add('error')}
+   toast(message,true);return false;
+  }
+  reviewGptDraft=saved;reviewGptOriginalText=saved?JSON.stringify(saved,null,2):'';reviewGptCleared=false;
+  modalClose();toast(en?'Assessments saved and GPT feedback verified.':'Bewertungen gespeichert und GPT-Feedback überprüft.');
+  return true;
+ }finally{
+  reviewSaving=false;
+  buttons.forEach(el=>{el.disabled=false});
+ }
+}
 async function handleModalSubmit(e){e.preventDefault();if(modalKind==='exercise-review'){
-  const g=gptAssessmentFromDialog();
-  if(g.error){toast((StudyI18n.language==='en'?'Cannot save GPT feedback: ':'GPT-Feedback kann nicht gespeichert werden: ')+g.error,true);return;}
-  if(await mutate('/api/tasks/'+editId+'/review','PATCH',{self:reviewDraft,gpt:g.data})){modalClose();toast(StudyI18n.language==='en'?'Both ratings saved.':'Beide Bewertungen gespeichert.')}
-  return;
+   await saveExerciseReview();return;
  }if(modalKind==='semester'){if(await mutate(editId?'/api/semesters/'+editId:'/api/semesters',editId?'PATCH':'POST',{name:$('#f-sem-name').value})){modalClose();toast('Semester gespeichert.')}}
  else if(modalKind==='task'){const body={title:$('#f-title').value,description:$('#f-description').value,next_action:$('#f-next-action').value,subject_id:$('#f-subject').value,planned_minutes:$('#f-estimate').value===''?null:Number($('#f-estimate').value),parent_id:$('#f-parent').value||null,status:$('#f-status').value,priority:$('#f-priority').value,due_date:$('#f-due').value||null,planned_for:$('#f-today').checked?(isTodayPinned(taskById(editId))?taskById(editId).planned_for:dateKey(new Date())):null,tags:[...modalTags]};if(await mutate(editId?'/api/tasks/'+editId:'/api/tasks',editId?'PATCH':'POST',body)){modalClose();toast(editId?'Aufgabe aktualisiert.':'Aufgabe erstellt.')}}
  else if(modalKind==='subject'){const body={name:$('#f-sub-name').value,semester_id:$('#f-sub-semester').value||null,weekly_goal_minutes:$('#f-sub-goal').value===''?null:Math.round(Number($('#f-sub-goal').value)*60),color:modalColor};if(editId)body.archived=$('#f-sub-archive').checked;if(await mutate(editId?'/api/subjects/'+editId:'/api/subjects',editId?'PATCH':'POST',body)){modalClose();toast('Fach gespeichert.')}}
  else if(modalKind==='session'){const d=new Date($('#f-s-date').value+'T'+$('#f-s-time').value);if(Number.isNaN(+d)){toast('Ungültiger Zeitpunkt.',true);return}const body={subject_id:$('#f-s-subject').value,task_id:$('#f-s-task').value||null,title:$('#f-s-title').value,notes:$('#f-s-notes').value,started_at:d.toISOString(),duration_seconds:Number($('#f-s-minutes').value)*60,category_tag_id:$('#f-s-category').value||null,tags:[...modalTags]};if(await mutate(editId?'/api/sessions/'+editId:'/api/sessions',editId?'PATCH':'POST',body)){modalClose();toast('Lernzeit gespeichert.')}}}
 async function importFile(file,kind){if(!file)return;if(file.size>8*1024*1024){toast('Datei zu groß.',true);return}try{const body=JSON.parse(await file.text());if(kind==='backup'&&!confirm('Achtung: Das komplette Profil wird mit diesem Backup überschrieben. Fortfahren?'))return;const result=await mutate(kind==='tasks'?'/api/import/tasks':'/api/import/backup','POST',body);if(result)toast(kind==='tasks'?`${result.added} Aufgaben importiert, ${result.skipped} Duplikate übersprungen.`:'Backup wiederhergestellt.')}catch(e){toast('JSON konnte nicht gelesen werden: '+e.message,true)}}
 function download(path){const a=document.createElement('a');a.href=path;document.body.appendChild(a);a.click();a.remove()}
-async function showAuth(){const status=await api('/api/auth/status');if(status.user){user=status.user;$('#app').hidden=false;$('#auth-screen').hidden=true;await refresh();showPage(location.hash.slice(1)||'overview')}else {user=null;state=null;$('#app').hidden=true;$('#auth-screen').hidden=false;const setup=status.setup_required;$('#auth-title').innerHTML=setup?'Starte dein <span>Lernstudio.</span>':'Schön, dass du da bist<span>.</span>';$('#auth-subtitle').textContent=setup?'Erstelle das erste Administratorkonto. Deine Daten bleiben lokal.':'Melde dich an und mach dort weiter, wo du aufgehört hast.';$('#auth-name-wrap').hidden=!setup;$('#auth-name').required=setup;$('#auth-submit').innerHTML=setup?'Konto anlegen →':'Anmelden →';$('#auth-form').dataset.setup=setup?'1':'0';$('#auth-password').autocomplete=setup?'new-password':'current-password'}}
+async function showAuth(){accountEpoch++;profileEpoch++;profilePoller.stop();uiClock.stop();const status=await api('/api/auth/status');if(status.user){user=status.user;$('#app').hidden=false;$('#auth-screen').hidden=true;await refresh();showPage(location.hash.slice(1)||'overview');profilePoller.start()}else {user=null;state=null;renderIndex=null;indexedState=null;renderPending=false;importNoticePending=false;window.closeProductivityFocus?.();$('#agent-paste-json').value='';$('#agent-paste-status').textContent='';$('#app').hidden=true;$('#auth-screen').hidden=false;const setup=status.setup_required;$('#auth-title').innerHTML=setup?'Starte dein <span>Lernstudio.</span>':'Schön, dass du da bist<span>.</span>';$('#auth-subtitle').textContent=setup?'Erstelle das erste Administratorkonto. Deine Daten bleiben lokal.':'Melde dich an und mach dort weiter, wo du aufgehört hast.';$('#auth-name-wrap').hidden=!setup;$('#auth-name').required=setup;$('#auth-submit').innerHTML=setup?'Konto anlegen →':'Anmelden →';$('#auth-form').dataset.setup=setup?'1':'0';$('#auth-password').autocomplete=setup?'new-password':'current-password';$('#auth-password').required=setup;$('#auth-password').placeholder=setup?'Mindestens 10 Zeichen':'Nur bei geschütztem Konto erforderlich'}}
 function positionChartTooltip(event){const tip=$('#chart-tooltip');if(!tip||tip.hidden)return;const x=event.clientX??window.innerWidth/2,y=event.clientY??window.innerHeight/2;tip.style.left=Math.max(12,Math.min(window.innerWidth-tip.offsetWidth-12,x+15))+'px';tip.style.top=Math.max(12,Math.min(window.innerHeight-tip.offsetHeight-12,y-45))+'px'}
 function bindChartTooltips(){const tip=$('#chart-tooltip');document.addEventListener('pointerover',e=>{const el=e.target.closest?.('[data-chart-tip]');if(!el)return;tip.textContent=el.dataset.chartTip;tip.hidden=false;positionChartTooltip(e)});document.addEventListener('pointermove',e=>{if(!tip.hidden)positionChartTooltip(e)});document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-chart-tip]')&&!e.relatedTarget?.closest?.('[data-chart-tip]'))tip.hidden=true});document.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-chart-tip]');if(!el)return;tip.textContent=el.dataset.chartTip;tip.hidden=false;const r=el.getBoundingClientRect();positionChartTooltip({clientX:r.left+r.width/2,clientY:r.top})});document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-chart-tip]'))tip.hidden=true});}
 function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-link').forEach(el=>el.addEventListener('click',()=>showPage(el.dataset.page)));$('#mobile-toggle').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
@@ -458,7 +619,7 @@ function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-lin
   b=target.closest('[data-review-score]');if(b){reviewDraft[b.dataset.reviewScore]=b.dataset.reviewValue===''?null:Number(b.dataset.reviewValue);reviewManualFields.add(b.dataset.reviewScore);renderReviewControls();renderReviewComparison();}
   if(target.closest('#review-copy')){try{await navigator.clipboard.writeText(reviewPrompt);toast(StudyI18n.language==='en'?'Prompt copied.':'Prompt kopiert.')}catch{const f=$('#review-prompt');f.select();document.execCommand('copy');toast('Prompt kopiert.')}}
   b=target.closest('[data-review-use]');if(b){const v=gptAssessmentFromDialog();if(!v.error&&v.data?.[b.dataset.reviewUse]!=null){reviewDraft[b.dataset.reviewUse]=v.data[b.dataset.reviewUse];renderReviewControls();renderReviewComparison()}}
-  if(target.closest('#review-clear-gpt')){reviewGptDraft=null;reviewGptCleared=true;$('#review-json').value='';renderReviewComparison()}
+  if(target.closest('#review-clear-gpt')){reviewGptCleared=true;$('#review-json').value='';renderReviewComparison()}
   b=target.closest('[data-modal-cancel]');if(b)modalClose();
   b=target.closest('[data-modal-tag]');if(b){const id=b.dataset.modalTag;if(modalTags.has(id))modalTags.delete(id);else modalTags.add(id);b.classList.toggle('selected',modalTags.has(id))}
   b=target.closest('[data-color]');if(b)markColor(b.dataset.color);
@@ -473,6 +634,8 @@ function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-lin
  $('#kanban').addEventListener('drop',async e=>{const col=e.target.closest('[data-status]');if(!col)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(taskById(id))await mutate('/api/tasks/'+id,'PATCH',{status:col.dataset.status});$$('.kanban-column').forEach(c=>c.classList.remove('drop-target'))});
  $('#tag-form').addEventListener('submit',async e=>{e.preventDefault();const v=$('#tag-input').value.trim();if(v&&await mutate('/api/tags','POST',{name:v,color:COLORS[state.tags.length%COLORS.length]})){$('#tag-input').value='';toast('Tag erstellt.')}});
  $('#goal-form').addEventListener('submit',async e=>{e.preventDefault();if(await mutate('/api/settings','PATCH',{weekly_goal_minutes:$('#weekly-goal').value===''?null:Math.round(Number($('#weekly-goal').value)*60)}))toast('Ziel gespeichert.')});
+ $('#account-password-required').addEventListener('change',showPasswordControls);
+ $('#account-password-form').addEventListener('submit',savePasswordChoice);
  $('#user-create-form').addEventListener('submit',async e=>{e.preventDefault();const data={display_name:$('#new-displayname').value,username:$('#new-username').value,password:$('#new-password').value};try{await api('/api/users','POST',data);$('#user-create-form').reset();await renderSettings();toast('Neues Benutzerkonto angelegt.')}catch(e){toast(e.message,true)}});
  $('#export-json').addEventListener('click',()=>download('/api/export?format=json'));$('#export-sessions').addEventListener('click',()=>download('/api/export?format=csv&kind=sessions'));$('#export-tasks').addEventListener('click',()=>download('/api/export?format=csv&kind=tasks'));$('#insights-export').addEventListener('click',()=>download('/api/export?format=csv&kind=tasks'));
  $('#import-task-button').addEventListener('click',()=>$('#import-task-file').click());$('#import-backup-button').addEventListener('click',()=>$('#import-backup-file').click());$('#import-task-file').addEventListener('change',async e=>{await importFile(e.target.files[0],'tasks');e.target.value=''});$('#import-backup-file').addEventListener('change',async e=>{await importFile(e.target.files[0],'backup');e.target.value=''});
@@ -481,11 +644,41 @@ function bind(){bindChartTooltips();hydrateIcons();StudyI18n.bind();$$('.nav-lin
  $('#agent-source').addEventListener('change',renderAgentBuilder);
  $('#agent-copy').addEventListener('click',copyAgentInstructions);
  $('#agent-download').addEventListener('click',downloadAgentInstructions);
+ $('#agent-paste-submit').addEventListener('click',importPastedTasks);
+ $('#agent-paste-json').addEventListener('input',()=>{$('#agent-paste-status').textContent='';});
  $('#copy-inbox').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#inbox-path').textContent);toast('Relativen Inbox-Pfad kopiert.')}catch{toast($('#inbox-path').textContent)}});
  window.addEventListener('hashchange',()=>{if(user)showPage(location.hash.slice(1))});
 }
-(async()=>{bind();$('#today').textContent=new Date().toLocaleDateString(StudyI18n.locale(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});try{await showAuth()}catch(e){toast(e.message,true)}setInterval(updateClock,1000);setInterval(async()=>{if(user&&state){try{
- const revision=await api('/api/profile/revision');if(revision.revision===profileRevision)return;
- const r=await api('/api/state');const imported=JSON.stringify(r.state.imports)!==JSON.stringify(state.imports);
- state=r.state;profileRevision=r.revision;renderAll();if(imported)toast('Neue Aufgaben aus der Polybox-Inbox importiert.');
- }catch{}}},5000)})();
+// Timestamp-based synchronization: an old GET must not overwrite a mutation
+// or another authenticated user's state. No polling while signed out.
+async function pollProfile(){
+ refreshVisibleTime();
+ if(!user||!state||pendingMutations)return;
+ const epoch=profileEpoch,owner=accountEpoch;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const revision=await api('/api/profile/revision','GET',null,controller.signal);
+  if(epoch!==profileEpoch||owner!==accountEpoch||pendingMutations||revision.revision===profileRevision)return;
+  const r=await api('/api/state','GET',null,controller.signal);
+  if(epoch!==profileEpoch||owner!==accountEpoch||pendingMutations)return;
+  if(r.user.id!==user.id){await showAuth();return}
+  const incoming=r.state.imports||[],previous=state.imports||[];
+  const imported=incoming.length!==previous.length||incoming.at(-1)?.batch_id!==previous.at(-1)?.batch_id;
+  state=r.state;profileRevision=r.revision;renderAll();
+  if(imported){if(document.hidden)importNoticePending=true;else toast('Neue Aufgaben aus der Polybox-Inbox importiert.')}
+ }catch(e){if(e.status===401&&owner===accountEpoch){await showAuth();return}throw e}
+ finally{clearTimeout(timeout)}
+}
+const uiClock=StudyPerformance.createClock({
+ shouldRun:()=>!!state&&!document.hidden&&movingTimer()&&(currentPage==='overview'||focusOverlayVisible()),
+ tick:()=>{updateClock();refreshVisibleTime()}
+});
+const profilePoller=StudyPerformance.createPoller({run:pollProfile,visible:()=>!document.hidden,enabled:()=>!!user&&!!state});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){uiClock.stop();profilePoller.visibilityChanged();return}
+ if(renderPending)renderAll();
+ else {refreshVisibleTime(true);updateClock()}
+ if(importNoticePending&&user){importNoticePending=false;toast('Neue Aufgaben aus der Polybox-Inbox importiert.')}
+ syncClock();profilePoller.visibilityChanged();
+});
+(async()=>{bind();try{await showAuth()}catch(e){toast(e.message,true)}})();

@@ -73,6 +73,61 @@ class HTTPTests(TestCase):
         self.assertEqual(self.request('/api/users',client=other)[0],403)
         self.assertEqual(self.request('/api/users','POST',{'display_name':'X','username':'something','password':'strong-password'},client=other)[0],403)
 
+    def test_passwordless_toggle_is_opt_in_reversible_and_account_scoped(self):
+        self.assertEqual(self.request('/api/auth/password','PATCH',
+                                      {'password_required':False})[0],401)
+        self.login_admin()
+        before=self.request('/api/state')[1]['revision']
+        code, user=self.request('/api/auth/status')
+        self.assertTrue(user['user']['password_required'])
+        code, task=self.request('/api/tasks','POST',
+                               {'title':'Retained study task','subject_id':'mathe'})
+        self.assertEqual(code,200)
+        original_rev=task['revision']
+        code, failure=self.request('/api/auth/password','PATCH',
+                                   {'password_required':False,'current_password':'bad-password'})
+        self.assertEqual(code,403)
+        self.assertTrue(self.request('/api/auth/status')[1]['user']['password_required'])
+        code, changed=self.request('/api/auth/password','PATCH',
+                                   {'password_required':False,'current_password':'very-secure-password'})
+        self.assertEqual(code,200)
+        self.assertFalse(changed['user']['password_required'])
+        self.assertEqual(self.request('/api/profile/revision')[1]['revision'],original_rev)
+        self.assertEqual(self.request('/api/auth/logout','POST',{})[0],200)
+        self.assertEqual(self.request('/api/state')[0],401)
+        # An omitted password is valid ONLY after explicit opt-in.
+        code, signed=self.request('/api/auth/login','POST',{'username':'alex'})
+        self.assertEqual(code,200)
+        self.assertFalse(signed['user']['password_required'])
+        other=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+        self.assertEqual(self.request('/api/auth/login','POST',
+                         {'username':'alex','password':''},client=other)[0],200)
+        self.assertEqual(self.request('/api/state',client=other)[0],200)
+        self.assertEqual(self.request('/api/auth/password','PATCH',
+                         {'password_required':True,'new_password':'short'})[0],400)
+        self.assertFalse(self.request('/api/auth/status')[1]['user']['password_required'])
+        code, changed=self.request('/api/auth/password','PATCH',
+                                   {'password_required':True,'new_password':'new-secure-password'})
+        self.assertEqual(code,200)
+        self.assertTrue(changed['user']['password_required'])
+        self.assertEqual(self.request('/api/state',client=other)[0],401)
+        self.assertEqual(self.request('/api/auth/logout','POST',{})[0],200)
+        self.assertEqual(self.request('/api/auth/login','POST',{'username':'alex'})[0],401)
+        self.assertEqual(self.request('/api/auth/login','POST',
+                         {'username':'alex','password':'very-secure-password'})[0],401)
+        self.assertEqual(self.request('/api/auth/login','POST',
+                         {'username':'alex','password':'new-secure-password'})[0],200)
+        self.assertEqual(self.request('/api/state')[1]['state']['tasks'][0]['title'],
+                         'Retained study task')
+        # Other newly created accounts stay password-protected by default.
+        code, created=self.request('/api/users','POST',
+                                   {'display_name':'Sam','username':'sam',
+                                    'password':'sam-secure-password'})
+        self.assertEqual(code,200)
+        self.assertTrue(created['user']['password_required'])
+        self.assertEqual(self.request('/api/auth/login','POST',
+                         {'username':'sam','password':''},client=other)[0],401)
+
     def test_review_sources_and_revision(self):
         self.assertEqual(self.request('/api/profile/revision')[0],401)
         self.login_admin()

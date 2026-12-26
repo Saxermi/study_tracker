@@ -7,7 +7,7 @@
 1. E-Mail oder Übungsblatt mit [diesem Prompt](../prompts/email-to-tasks.de.md) an ChatGPT/einen autorisierten Agenten geben.
 2. Ein **einziges gültiges Import-JSON** im Format `studytracker.tasks.v1` erzeugen lassen. Beispiel: [`examples/email-task-import.json`](../examples/email-task-import.json).
 3. Als Datei speichern und unter **Einstellungen → Import → Aufgaben-JSON importieren** auswählen oder in den privaten synchronisierten Ordner `data/inbox/<benutzername>/` ablegen.
-4. StudyTracker laufen lassen. Alle etwa vier Sekunden werden stabile `.json`-Dateien geprüft, atomar importiert und nach `processed/` bzw. `rejected/` verschoben.
+4. StudyTracker laufen lassen. Im Leerlauf etwa alle 30 Sekunden (bei Aktivität alle 4 Sekunden) werden stabile `.json`-Dateien geprüft, atomar importiert und nach `processed/` bzw. `rejected/` verschoben.
 
 ## Beispiel mit eigenständigen Unteraufgaben
 
@@ -62,3 +62,7 @@ Gib im Chat einen **kopierbaren JSON-Codeblock** (```json ... ```) ohne weiteren
 ## Verbindliche JSON-Feldtypen für alle Agent-Prompts
 
 Jede der sieben Quellenanleitungen und jeder im UI erzeugte Import-Prompt enthält die vollständigen [JSON-Felddefinitionen](../prompts/task-import-contract.de.md): feste Schlüssel, Strings, Ganzzahlen, Datumsformat, Enum-Werte, Listen- und Längenbegrenzungen sowie ein gültiges Beispiel. Besonders `planned_minutes` ist eine Ganzzahl und `priority` einer der Strings `low|normal|high`. JSON-Dateien enthalten keine Markdown-Codezäune.
+
+## Agenten-Antwort direkt einfügen
+
+Öffne **Kanban → Aufgaben importieren** (oder Einstellungen → Import-Assistent), kopiere die Anleitung und gib sie dem Agenten. Füge dessen Antwort unter **Bot-Antwort direkt einfügen** ein und klicke **JSON direkt importieren**. Akzeptiert werden rohes JSON und ein einzelner umschlossener JSON-Codeblock. Ein Download ist nicht nötig. Serverprüfung, ID-Prüfung und Duplikaterkennung sind dieselben wie beim Datei-Upload; bei Fehlern bleibt der Text zur Korrektur erhalten. Datei-Upload und Polybox-Eingangsordner stehen weiterhin zur Verfügung.

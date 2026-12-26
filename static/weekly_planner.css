@@ -57,6 +57,7 @@
 .productivity-suggested p{margin:8px 0;font-size:16px;font-weight:700}
 .productivity-suggested small{color:var(--muted)}
 
+.accomplishment-fun{margin:14px 0 18px;padding:20px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px}.accomplishment-fun strong{font-size:15px}.accomplishment-fun p{color:var(--muted);font-size:13px;line-height:1.6;margin:7px 0 0}
 /* Time-first, task-second: voluntary weekly focus budgets per subject. */
 .weekly-subject-budget,.accomplishments-effort{padding:22px;margin-bottom:20px}
 .weekly-budget-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px}
