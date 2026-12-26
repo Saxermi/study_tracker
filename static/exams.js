@@ -133,9 +133,11 @@
   function render() {
     if(owner!==accountEpoch){
       root.replaceChildren();
+      StudyWall.reset(user.id);
       owner=accountEpoch;selected=null;archived=false;filter='all';source='self';query='';day=localDate(new Date());
     }
     const rows=visibleExams(state.exams||[],localDate(new Date()),archived);
+    if(!selected && !archived)selected=StudyWall.preferred();
     const e=rows.find(x=>x.id===selected)||rows[0];
     if(e?.id!==selected){
       filter=e?.items.some(item=>item.selected)?'selected':'all';
@@ -143,9 +145,14 @@
     }
     selected=e?.id;
     root.dataset.noTranslate='';
+    if(!archived && (StudyWall.preferred()==='' || (e && StudyWall.preferred()===e.id))){
+      StudyWall.render(root,StudyWall.preferred()===''?null:e,rows);
+      return;
+    }
     root.innerHTML=`<div class="page-heading"><div><span class="eyebrow">${tr('IN DEINEM TEMPO','AT YOUR PACE')}</span>
       <h1>${tr('Prüfungen','Exam prep')}</h1><p>${tr('Wähle selbst, was du üben möchtest.','Choose what you want to practice.')}</p></div>
-      ${button('archive',archived?tr('Aktuell','Upcoming'):tr('Archiv','Archive'))}</div>
+      <div class="exam-view-switch">${!archived?button('wall',tr('Lernwand','Study wall'),'','primary'):''}
+      ${button('archive',archived?tr('Aktuell','Upcoming'):tr('Archiv','Archive'))}</div></div>
       ${archived?'':`<details class="panel exam-create" ${e?'':'open'}><summary>+ ${tr('Prüfung oder Abgabe','Exam or deadline')}</summary>${editor()}</details>`}
       <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
       ${e?practice(e):archived?tr('Noch keine vergangenen Termine.','No past dates yet.'):''}`;
@@ -157,10 +164,17 @@
   });
   root.addEventListener('change',event=>{
     const {id,value}=event.target;
+    if(id==='wall-exam'){
+      if(value)selected=value;
+      StudyWall.open(value,true);render();
+      root.querySelector('#wall-exam')?.focus({preventScroll:true});
+      return;
+    }
     if(id==='exam-source'){source=value;render()}
     if(id==='exam-day'&&value){day=value;render()}
   });
   root.addEventListener('submit',async event=>{
+    if(event.target.closest('.study-wall'))return;
     event.preventDefault();
     const action=event.target.dataset.form;
     const data=Object.fromEntries(new FormData(event.target));
@@ -179,7 +193,22 @@
     const b=event.target.closest('[data-exam]');
     if(!b)return;
     const {exam:action,id}=b.dataset;
-    if(action==='archive'){archived=!archived;selected=null;filter='all';query='';render()}
+    if(action==='add-subject'){
+      StudyWall.open(null);
+      render();
+      const create=root.querySelector('.exam-create');
+      create.open=true;
+      create.querySelector('[name=subject_id]').value=id;
+      create.querySelector('[name=title]').focus();
+      return;
+    }
+    if(action==='wall'||action==='list'){
+      StudyWall.open(action==='wall'?id:null);
+      filter=current()?.items.some(item=>item.selected)?'selected':'all';query='';
+      render();
+      root.querySelector('[data-exam="'+(action==='wall'?'list':'wall')+'"]')?.focus({preventScroll:true});
+    }
+    else if(action==='archive'){archived=!archived;selected=null;filter='all';query='';render()}
     else if(action==='pick'){selected=id;filter=current().items.some(item=>item.selected)?'selected':'all';query='';render()}
     else if(action==='filter'){filter=id;query='';render()}
     else if(action==='attempt'){

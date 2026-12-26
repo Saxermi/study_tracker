@@ -81,3 +81,119 @@ class ExamTest(unittest.TestCase):
         state['exams'][0]['items'][0]['task_id'] = 'unknown'
         with self.assertRaises(server.ClientError):
             server.validate_backup(state)
+
+    def test_wall_groups_parts_and_preserves_board_and_history(self):
+        path = '/api/tasks/' + self.tid
+        self.api(path, {'title': 'Blatt 3 – Aufgabe 1'}, 'PATCH')
+        children = [self.api('/api/tasks', dict(subject_id='mathe', title=c,
+                         parent_id=self.tid))['task_id'] for c in 'abc']
+        second = self.api('/api/tasks', dict(subject_id='mathe',
+                          title='Blatt 3 – Aufgabe 2'))['task_id']
+        self.api(path, {'status': 'done'}, 'PATCH')
+        self.api(path+'/review', {'self': {'outcome': 'partial'}, 'gpt': {'difficulty': 3}}, 'PATCH')
+        for key in [self.tid, *children, second]:
+            state = self.api('/api/exams', dict(action='select', task_id=key, exam_id=self.eid))['state']
+        exam = state['exams'][0]
+        self.assertEqual(list(server.wall_rows(state, exam)), [self.tid, second])
+        self.assertEqual(server.wall_rows(state, exam)[self.tid]['source'], 'Blatt 3')
+        self.assertTrue(all(not i['done'] for i in exam['items']))
+        self.assertEqual(server.task(state, self.tid)['status'], 'done')
+        self.change('wall-add', date='2027-01-05')
+        self.change('wall-add', date='2027-01-05')
+        self.change('wall-mark')
+        self.change('wall-mark')
+        after = self.change('wall-retry')
+        self.assertEqual(state['tasks'], after['tasks'])
+        self.assertEqual(state['sessions'], after['sessions'])
+        exam = after['exams'][0]
+        self.assertEqual(exam['wall']['days']['2027-01-05'], [self.tid])
+        for i in exam['items']:
+            self.assertFalse(i['done'])
+            self.assertEqual(len(i['attempts']), int(i['task_id'] != second))
+        self.assertEqual(server.validate_backup(after)['exams'], after['exams'])
+        self.assertNotIn('wall_rows', exam)
+        removed = self.change('remove')
+        self.assertEqual(list(server.wall_rows(removed, removed['exams'][0])), [self.tid, second])
+
+    def test_wall_no_date_inference_manual_groups_and_notes(self):
+        self.api('/api/tasks/'+self.tid, dict(due_date='2027-01-01', planned_for='2026-12-01'), 'PATCH')
+        state = self.change('select')
+        self.assertEqual(server.wall_rows(state, state['exams'][0])[self.tid]['source'], '')
+        self.change('wall-group', label='Woche 7')
+        self.change('wall-add', date='2027-01-01')
+        other = self.api('/api/tasks', dict(subject_id='mathe', title='Teil 2'))['task_id']
+        with self.assertRaises(server.ClientError):
+            self.api('/api/exams', dict(action='wall-mark', exam_id=self.eid, task_id=other))
+        for action in ('select', 'wall-add', 'wall-up'):
+            state = self.api('/api/exams', dict(action=action, exam_id=self.eid, task_id=other,
+                                               date='2027-01-01'))['state']
+        wall = state['exams'][0]['wall']
+        self.assertEqual(wall['days'], {'2027-01-01': [other, self.tid]})
+        self.assertEqual(wall['groups'], {self.tid: 'Woche 7'})
+        self.assertEqual(server.validate_backup(state)['exams'], state['exams'])
+        wall['days']['2027-01-01'].append(other)
+        with self.assertRaises(server.ClientError):
+            server.validate_backup(state)
+        self.change('wall-remove', date='2027-01-01')
+        state = self.api('/api/tasks/'+self.tid, {}, 'DELETE')['state']
+        self.assertEqual(state['exams'][0]['wall'], dict(groups={}, days={'2027-01-01': [other]}))
+
+    def test_sheet_parent_and_tag_are_explicit_sources(self):
+        self.api('/api/tasks/'+self.tid, {'title': 'Blatt 3'}, 'PATCH')
+        self.change('select')
+        children = []
+        for number in (1, 2):
+            tid = self.api('/api/tasks', dict(subject_id='mathe', parent_id=self.tid,
+                           title=f'Aufgabe {number}'))['task_id']
+            children.append(tid)
+            state = self.api('/api/exams', dict(action='select', exam_id=self.eid, task_id=tid))['state']
+        rows = server.wall_rows(state, state['exams'][0])
+        self.assertEqual(list(rows), children)
+        self.assertEqual({r['source'] for r in rows.values()}, {'Blatt 3'})
+
+    def test_mixed_day_order_and_independent_attempts(self):
+        day = '2027-01-05'
+        parser_task = self.api('/api/tasks', dict(subject_id='info', title='Parser'))['task_id']
+        def create(title, subject='mathe', deadline='2027-01-28'):
+            return self.api('/api/exams', dict(action='create', title=title,
+                            subject_id=subject, deadline=deadline))['exam_id']
+
+        def action(ref, name):
+            return self.api('/api/exams', dict(action=name, exam_id=ref[0], task_id=ref[1],
+                            date=day, today=day, all_subjects=True))['state']
+
+        a = (self.eid, self.tid)
+        old = (create('Old', deadline='2026-12-01'), self.tid)
+        b = (create('Software', 'info'), parser_task)
+        c = (create('Second exam'), self.tid)
+        for pair in (a, old, b, c):
+            action(pair, 'select')
+            if pair in (a, old):
+                state = action(pair, 'wall-add')
+        batch = dict(action='wall-append', date=day, today=day)
+        for invalid in (old, (self.eid, 'missing'), ['broken']):
+            with self.assertRaises(server.ClientError):
+                server.change_exam(state, dict(batch, refs=[list(b), list(invalid)]))
+            self.assertEqual(server.wall_order(state, day), [a, old])
+        for _ in range(2):
+            state = self.api('/api/exams', dict(batch, refs=list(map(list, [b, a, b, c]))))['state']
+            self.assertEqual(server.wall_order(state, day), [a, old, b, c])
+        state.pop('wall_order')  # original per-exam-only JSON backup
+        restored = server.validate_backup(state)
+        self.assertEqual(server.wall_order(restored, day), [a, old, b, c])
+        state = action(b, 'wall-up')
+        self.assertEqual(server.wall_order(state, day), [b, old, a, c])
+        state = action(a, 'wall-add')
+        self.assertEqual(server.wall_order(state, day), [b, old, a, c])
+        state = action(a, 'wall-mark')
+        self.assertEqual([e['items'][0]['done'] for e in state['exams']], [True, False, False, False])
+        state = action(a, 'wall-retry')
+        self.assertEqual([len(e['items'][0]['attempts']) for e in state['exams']], [1, 0, 0, 0])
+        state = action(c, 'wall-remove')
+        self.assertEqual(server.wall_order(server.validate_backup(state), day), [b, old, a])
+        self.assertEqual(len(state['tasks']), 2)
+        state['wall_order'][day].append(list(a))
+        with self.assertRaises(server.ClientError):
+            server.validate_backup(state)
+        state = action(a, 'remove')
+        self.assertEqual(server.wall_order(server.validate_backup(state), day), [b, old])
