@@ -10,21 +10,33 @@
   const monday=day=>{const d=midday(day);d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)};
   const datesInWeek=week=>Array.from({length:7},(_,i)=>offsetDay(week,i));
   const fmtFocus=seconds=>{const m=Math.round(Math.max(0,seconds)/60);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m+' min'};
-  // Same start-week attribution as existing StudyTracker summaries. Pauses excluded.
+  const timeAnalysis=typeof module==='object'&&module.exports?require('./time_analysis.js'):StudyTime;
+  function weeklyFocusBySubject(sessions,week,active,now){
+    const begin=midday(week),end=midday(offsetDay(week,7));
+    begin.setHours(0,0,0,0);end.setHours(0,0,0,0);
+    // Local calendar boundaries (including DST); never count time after now,
+    // even when browsing a future week or a still-running timer.
+    const from=begin.getTime(),to=Math.min(end.getTime(),Number(now));
+    const totals=new Map();
+    if(!(from<to))return totals;
+    const rows=timeAnalysis.completedInWindow(sessions||[],from,to);
+    const live=timeAnalysis.clipSession(active,from,to);
+    if(live)rows.push(live);
+    for(const row of rows)totals.set(row.subject_id,(totals.get(row.subject_id)||0)+row.duration_seconds);
+    return totals;
+  }
   function subjectFocusSeconds(sessions,id,week,active=null,now=new Date()){
-    const end=offsetDay(week,7);
-    const inWeek=start=>{const day=localDate(new Date(start));return day>=week&&day<end};
-    let sec=(sessions||[]).reduce((n,s)=>n+(s.subject_id===id&&inWeek(s.started_at)?Math.max(0,Number(s.duration_seconds)||0):0),0);
-    if(active?.subject_id===id&&active.first_started_at&&inWeek(active.first_started_at)){
-      sec+=Math.max(0,Number(active.focus_seconds)||0);
-      if(active.mode==='focus'&&active.mode_since)sec+=Math.max(0,Math.floor((now-new Date(active.mode_since))/1000));
-    }
-    return sec;
+    return weeklyFocusBySubject(sessions,week,active,now).get(id)||0;
   }
   function subjectWeekStats(subjects,sessions,week,targets={},active=null,now=new Date()){
-    const rows=subjects.map(subject=>({subject,target:targets[subject.id]??null,seconds:subjectFocusSeconds(sessions,subject.id,week,active,now)}));
+    const totals=weeklyFocusBySubject(sessions,week,active,now);
+    const rows=subjects.map(subject=>({subject,target:targets[subject.id]??null,seconds:totals.get(subject.id)||0}));
     return {rows,plannedMinutes:rows.reduce((n,r)=>n+(r.target||0),0),seconds:rows.reduce((n,r)=>n+r.seconds,0)};
   }
+  function weekBudget(week){
+    return subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer);
+  }
+  const budgetPercent=r=>r.target?Math.min(100,Math.round(r.seconds/(r.target*60)*100)):0;
   const dayLabels=['Mo','Di','Mi','Do','Fr','Sa','So'];
   const dateLabel=day=>midday(day).toLocaleDateString(StudyI18n?.language==='en'?'en-GB':'de-CH',{day:'2-digit',month:'short'});
   const zoneFormatters=new Map();
@@ -56,13 +68,17 @@
     return pending;
   }
   const stateForWeek=(week)=>state?.productivity?.weekly_plans?.[week]||{outcome_ids:[],days:{},subject_minutes:{}};
-  let chosenWeek=monday(localDate(new Date()));
+  let currentWeek=monday(localDate(new Date()));
+  let chosenWeek=currentWeek;
   let doneRange='week';
   let lastAttendanceCheck=0;
   const deferredAttendance=new Set();
   function renderWeeklyPlanner(){
     const root=$w('#weekly-planner-root');
     if(!root||!state)return;
+    const actualWeek=monday(localDate(new Date()));
+    if(chosenWeek===currentWeek)chosenWeek=actualWeek;
+    currentWeek=actualWeek;
     const plan=stateForWeek(chosenWeek);
     const days=datesInWeek(chosenWeek);
     const openTasks=state.tasks.filter(t=>t.status!=='done');
@@ -70,7 +86,7 @@
     const outcomes=(plan.outcome_ids||[]).map(id=>state.tasks.find(t=>t.id===id)).filter(Boolean);
     const lectureOptions=state.subjects.filter(s=>!s.archived).map(x=>'<option value="'+h(x.id)+'">'+h(x.name)+'</option>').join('');
     const lectures=state.productivity?.lectures||[];
-    const budget=subjectWeekStats(state.subjects,state.sessions,chosenWeek,plan.subject_minutes||{},state.active_timer);
+    const budget=weekBudget(chosenWeek);
     const budgetRows=budget.rows.filter(r=>!r.subject.archived||r.target!=null||r.seconds>0);
     const defaultGoals=state.subjects.filter(s=>!s.archived&&s.weekly_goal_minutes);
     root.innerHTML='<section class="panel weekly-header"><div><strong>'+h(dateLabel(days[0]))+' – '+h(dateLabel(days[6]))+'</strong><p class="inside-hint">Du kannst die Wochenplanung jederzeit ignorieren. Vorhandene Heute-Markierungen bleiben unabhängig.</p></div>'+
@@ -79,7 +95,7 @@
       '<section class="panel weekly-subject-budget"><div class="weekly-budget-heading"><div><span class="eyebrow">ZEIT ZUERST PLANEN</span><h3>Lernzeit pro Fach</h3><p class="inside-hint">Plane verfügbare Fokuszeit, nicht zwangsläufig die Zahl erledigter Aufgaben. Auch lange schwierige Aufgaben zählen. Die Planung bleibt optional.</p></div>'+
       '<div class="weekly-budget-total"><strong>'+fmtFocus(budget.seconds)+'</strong><small>investiert · '+fmtFocus(budget.plannedMinutes*60)+' geplant</small></div></div>'+
       '<form id="weekly-subject-budget-form"><div class="weekly-subject-budget-rows">'+budgetRows.map(r=>{
-        const target=r.target||0,pct=target?Math.min(100,Math.round(r.seconds/(target*60)*100)):0;
+        const target=r.target||0,pct=budgetPercent(r);
         return '<div class="weekly-subject-budget-row"><div class="weekly-budget-name"><span class="weekly-color-dot" style="background:'+h(r.subject.color)+'"></span><strong>'+h(r.subject.name)+'</strong></div>'+
         '<label>Stunden pro Woche <input type="number" data-subject-budget="'+h(r.subject.id)+'" min="0" max="168" step="any" value="'+(target?target/60:'')+'" placeholder="z. B. 4" aria-label="Geplante Stunden für '+h(r.subject.name)+'"></label>'+
         '<div class="weekly-budget-result"><strong>'+fmtFocus(r.seconds)+' investiert</strong><small>'+(target?'von '+fmtFocus(target*60)+' geplant':'Ohne Zeitvorgabe')+'</small>'+
@@ -111,13 +127,12 @@
       '<button type="submit" class="btn primary">Vorlesung speichern</button></form>'+
       '<div class="weekly-lecture-list">'+lectures.map(l=>'<div class="weekly-lecture-row"><div><strong>'+h(l.title)+'</strong><small>'+dayLabels[l.weekday]+' · '+h(l.start_time)+'–'+h(l.end_time)+' · '+h(l.first_date)+(l.last_date?' bis '+h(l.last_date):'')+'</small></div><button class="btn outline" type="button" data-lecture-delete="'+h(l.id)+'">Löschen</button></div>').join('')+'</div></section>';
     renderAttendance();
-    renderTodayStudyTime();
   }
   function renderTodayStudyTime(){
     const root=$w('#today-subject-study-time');
     if(!root||!state)return;
     const week=monday(localDate(new Date()));
-    const stats=subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer);
+    const stats=weekBudget(week);
     const planned=stats.rows.filter(r=>r.target!=null);
     if(!planned.length){root.innerHTML='';root.hidden=true;return}
     root.hidden=false;
@@ -240,6 +255,36 @@
       ? 'Your recorded focus time could have played The Lord of the Rings theatrical trilogy about '+formatted+' times (approx. 9 h 18 min per trilogy).'
       : 'In deiner erfassten Fokuszeit hättest du die Herr-der-Ringe-Kinotrilogie etwa '+formatted+'-mal schauen können (ca. 9 h 18 min pro Trilogie).';
   }
+  function accomplishmentsEffort(week){
+    const effort=weekBudget(week);
+    const effortRows=effort.rows.filter(r=>r.target!=null||r.seconds>0);
+    return '<section class="panel accomplishments-effort"><span class="eyebrow">AUFWAND ZÄHLT AUCH OHNE ABSCHLUSS</span><h3>Diese Woche: '+fmtFocus(effort.seconds)+' Fokuszeit</h3>'+
+      '<p class="inside-hint">Wirklich investierte Zeit — unabhängig davon, ob eine Aufgabe abgeschlossen ist. Zeit allein garantiert keinen Lernerfolg.</p>'+
+      '<div class="accomplishments-effort-list">'+effortRows.map(r=>'<div class="accomplishments-effort-row"><span>'+h(r.subject.name)+'</span><strong>'+fmtFocus(r.seconds)+(r.target!=null?' / '+fmtFocus(r.target*60)+' geplant':'')+'</strong></div>').join('')+'</div></section>';
+  }
+  function refreshSubjectStudyTime(){
+    if(currentPage==='today'){renderTodayStudyTime();return}
+    if(currentPage==='done'){
+      const panel=$w('.accomplishments-effort');
+      if(panel)panel.outerHTML=accomplishmentsEffort(monday(localDate(new Date())));
+      return;
+    }
+    if(currentPage!=='week')return;
+    const root=$w('#weekly-planner-root');
+    if(!root)return;
+    const budget=weekBudget(chosenWeek),total=root.querySelector('.weekly-budget-total strong');
+    if(total)total.textContent=fmtFocus(budget.seconds);
+    const rows=new Map(budget.rows.map(r=>[r.subject.id,r]));
+    // Refresh only time readouts, preserving unsaved budget inputs and other forms.
+    for(const input of root.querySelectorAll('[data-subject-budget]')){
+      const r=rows.get(input.dataset.subjectBudget);
+      if(!r)continue;
+      const row=input.closest('.weekly-subject-budget-row'),progress=row.querySelector('[role="progressbar"]'),pct=budgetPercent(r);
+      row.querySelector('.weekly-budget-result strong').textContent=fmtFocus(r.seconds)+' investiert';
+      progress.setAttribute('aria-valuenow',pct);
+      progress.firstElementChild.style.width=pct+'%';
+    }
+  }
   function renderAccomplishments(){
     const root=$w('#accomplishments-root');
     if(!root||!state)return;
@@ -264,11 +309,7 @@
       return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+' · '+h(localDate(new Date(t.completed_at)))+
         (goals.has(t.id)?' · Wochenziel erreicht':'')+(used>0?' · '+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
     }).join('');
-    const effort=subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer);
-    const effortRows=effort.rows.filter(r=>r.target!=null||r.seconds>0);
-    root.innerHTML='<section class="panel accomplishments-effort"><span class="eyebrow">AUFWAND ZÄHLT AUCH OHNE ABSCHLUSS</span><h3>Diese Woche: '+fmtFocus(effort.seconds)+' Fokuszeit</h3>'+
-      '<p class="inside-hint">Wirklich investierte Zeit — unabhängig davon, ob eine Aufgabe abgeschlossen ist. Zeit allein garantiert keinen Lernerfolg.</p>'+
-      '<div class="accomplishments-effort-list">'+effortRows.map(r=>'<div class="accomplishments-effort-row"><span>'+h(r.subject.name)+'</span><strong>'+fmtFocus(r.seconds)+(r.target!=null?' / '+fmtFocus(r.target*60)+' geplant':'')+'</strong></div>').join('')+'</div></section>'+
+    root.innerHTML=accomplishmentsEffort(week)+
       '<section class="panel accomplishments-intro"><div><span class="eyebrow">DEINE ERGEBNISSE</span><h3>'+visible.length+' abgeschlossene Ergebnisse</h3>'+
       '<p class="inside-hint">Abschlüsse werden aus deinen existierenden Aufgaben automatisch übernommen. Erledigte Unteraufgaben zählen nicht zusätzlich, wenn ihre Hauptaufgabe ebenfalls abgeschlossen ist.</p></div>'+
       '<div class="accomplishment-filters">'+[['week','Diese Woche'],['month','30 Tage'],['all','Alle']].map(([key,label])=>'<button type="button" class="btn '+(doneRange===key?'primary':'outline')+'" data-done-range="'+key+'">'+label+'</button>').join('')+'</div></section>'+
@@ -299,7 +340,7 @@
   if(typeof window!=='undefined'){
     window.renderWeeklyPlanner=()=>{if(state&&$w('#weekly-planner-root'))renderWeeklyPlanner();};
     window.renderAccomplishments=()=>{if(state&&$w('#accomplishments-root'))renderAccomplishments();};
-    window.renderSubjectStudyTime=()=>{if(state)renderTodayStudyTime();};
+    window.renderSubjectStudyTime=()=>{if(state)refreshSubjectStudyTime();};
     window.renderLectureAttendance=(force=false)=>{
       if(!state||document.hidden||!['today','week'].includes(currentPage))return;
       if(force||Date.now()-lastAttendanceCheck>=60000)renderAttendance();
