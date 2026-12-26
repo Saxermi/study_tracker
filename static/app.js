@@ -94,7 +94,7 @@ function renderVisiblePage(){
  else if(currentPage==='week')window.renderWeeklyPlanner?.();
  else if(currentPage==='done')window.renderAccomplishments?.();
  window.renderProductivity?.();
- if(currentPage==='today')window.renderLectureAttendance?.(true);
+ if(currentPage==='today'){window.renderSubjectStudyTime?.();window.renderLectureAttendance?.(true)}
  if(modalKind==='agent-import')renderAgentBuilder();
  syncClock();
 }
@@ -149,6 +149,7 @@ function refreshVisibleTime(force=false){
   if(now>=renderToday.nextExpiry)renderToday();
   else if(moving||force)renderTodayTotals();
  }
+ if(['today','week','done'].includes(currentPage)&&(moving||force))window.renderSubjectStudyTime?.();
  if(currentPage==='insights'&&(moving||force))renderTiming();
  if(currentPage==='today'||currentPage==='week')window.renderLectureAttendance?.(force);
 }
