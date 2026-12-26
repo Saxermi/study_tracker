@@ -36,6 +36,9 @@
       <button class="btn primary">${tr('Speichern','Save')}</button></form>`;
   }
 
+  // Keep punctuation in user-entered text untouched.
+  const separator = StudyI18n.separator;
+
   function availability(e) {
     const week=monday(day), sid=e.subject_id;
     const capacity=state.productivity.daily_plans[day]?.capacity_minutes;
@@ -43,13 +46,13 @@
     const expanded=root.querySelector('.exam-time')?.open ?? matchMedia("(min-width:1151px)").matches;
     const focus=subjectFocusSeconds(state.sessions,sid,week,state.active_timer);
     return `<details class="panel exam-time" ${expanded?"open":""}>
-      <summary>${tr('Meine Zeit','My time')} · ${budget?fmtFocus(budget*60):tr('optional','optional')}</summary>
-      <p>${tr('Optional · mit Heute und Woche geteilt. Keine automatische Planung.','Optional · shared with Today and Week. No automatic scheduling.')}</p>
+      <summary>${tr('Meine Zeit','My time')}${separator()}${budget?fmtFocus(budget*60):tr('optional','optional')}</summary>
+      <p>${tr('Optional, mit Heute und Woche geteilt. Keine automatische Planung.','Optional, shared with Today and Week. No automatic scheduling.')}</p>
       <label>${tr('Tag wählen','Choose day')}<input id="exam-day" type="date" value="${day}"></label>
-      <form data-form="daily"><label>${tr('Verfügbar · alle Fächer (min)','Available · all subjects (min)')}
+      <form data-form="daily"><label>${tr('Verfügbar für alle Fächer (min)','Available for all subjects (min)')}
         <input name="minutes" type="number" min="1" max="1440" placeholder="—" value="${capacity??''}"></label>
         <button class="btn outline">${tr('Tag speichern','Save day')}</button></form>
-      <form data-form="budget"><label>${h(subject(sid)?.name)} · ${tr('Woche ab','week of')} ${dateLabel(week)} (h)
+      <form data-form="budget"><label>${h(subject(sid)?.name)}${separator()}${tr('Woche ab','week of')} ${dateLabel(week)} (h)
         <input name="hours" type="number" min="0" max="168" step="any" placeholder="—" value="${budget?budget/60:''}"></label>
         <button class="btn outline">${tr('Woche speichern','Save week')}</button></form>
       <p>${fmtFocus(focus)} ${tr('Fokuszeit','focus time')}${budget?' / '+fmtFocus(budget*60):''}</p>
@@ -62,7 +65,7 @@
     const labels=codes.map(c=>reviewLang().issues[StudyExerciseReview.ISSUES.indexOf(c)]);
     const summary=[r.outcome && assessmentLabel('outcome',r.outcome),...labels,r.skill_gap,
       r.help_total!=null?tr('Hilfe ','Help ')+r.help_total+'/5':''].filter(Boolean);
-    return `<p>${h(summary.join(' · '))}</p>${r.weakness?`<p>${h(r.weakness)}</p>`:''}
+    return `<p>${h(summary.join(separator()))}</p>${r.weakness?`<p>${h(r.weakness)}</p>`:''}
       ${r.next_action?`<strong>→ ${h(r.next_action)}</strong>`:''}`;
   }
 
@@ -72,7 +75,7 @@
     return `<article class="exam-row" data-search="${h([t.title,t.description].join(' ').toLowerCase())}">
       <div><h4>${h(t.title)}</h4>
       <small>${t.status==='done'?tr('Bereits gelöst','Previously completed'):tr('Offene Aufgabe','Open task')}
-      ${included?' · '+(item.done?tr('Geübt ✓','Practiced ✓'):tr('Ausgewählt','Selected')):''}</small>
+      ${included?separator()+(item.done?tr('Geübt ✓','Practiced ✓'):tr('Ausgewählt','Selected')):''}</small>
       ${evidence(latest(t,item,source))}
       ${t.description?`<details><summary>${tr('Beschreibung','Description')}</summary><p>${h(t.description)}</p></details>`:''}
       ${history.length?`<details><summary>${tr('Versuche','Attempts')} (${history.length})</summary>
@@ -101,17 +104,17 @@
     const summary=StudyFeedbackPatterns.summarize(flagged.map(t=>({[field]:latest(t,links.get(t.id),source)})),{source});
     const patterns=summary.issues.slice(0,3).map(i=>reviewLang().issues[StudyExerciseReview.ISSUES.indexOf(i.name)]+' × '+i.count);
     return `<div class="exam-grid"><div class="panel exam-work">
-      <span class="eyebrow">${h(subject(e.subject_id)?.name)} · ${dateLabel(e.deadline)}</span>
+      <span class="eyebrow">${h(subject(e.subject_id)?.name)}${separator()}${dateLabel(e.deadline)}</span>
       <h2>${h(e.title)}</h2>
       <details><summary>${tr('Titel oder Datum ändern','Edit title or date')}</summary>${editor(e)}</details>
-      <p>${done} ${tr('geübt','practiced')} · ${chosen.length-done} ${tr('verbleibend','remaining')}</p>
+      <p>${done} ${tr('geübt','practiced')}${separator()}${chosen.length-done} ${tr('verbleibend','remaining')}</p>
       <progress aria-label="${tr('Geübt','Practiced')}" value="${done}" max="${chosen.length||1}"></progress>
       <p>${tr('Ein Versuch zählt als geübt. Die ursprüngliche Aufgabe bleibt unverändert.','One attempt counts as practiced. The original task stays unchanged.')}</p>
       <div class="exam-tabs">${Object.entries(groups).map(([key,[label,rows]])=>
-        `<button class="btn outline" data-exam="filter" data-id="${key}" aria-pressed="${filter===key}">${label} · ${rows.length}</button>`).join('')}</div>
+        `<button class="btn outline" data-exam="filter" data-id="${key}" aria-pressed="${filter===key}">${label} (${rows.length})</button>`).join('')}</div>
       <div class="exam-tools"><input id="exam-search" type="search" value="${h(query)}" placeholder="${tr('Aufgaben durchsuchen','Search tasks')}" aria-label="${tr('Suche','Search')}">
       <label>${tr('Bewertung','Feedback')} <select id="exam-source"><option value="self">${tr('Selbst','Self')}</option><option value="gpt" ${source==='gpt'?'selected':''}>GPT</option></select></label></div>
-      ${filter==='review'?`<p>${tr('Teilweise oder falsch, Problem, Lernlücke oder Hilfe ab 3/5.','Partial or incorrect, issue, skill gap or help of 3/5 or more.')} ${h(patterns.join(' · '))}</p>`:''}
+      ${filter==='review'?`<p>${tr('Teilweise oder falsch, Problem, Lernlücke oder Hilfe ab 3/5.','Partial or incorrect, issue, skill gap or help of 3/5 or more.')} ${h(patterns.join(separator()))}</p>`:''}
       ${groups[filter][1].map(t=>taskRow(t,links.get(t.id))).join('')}
       <p id="exam-empty">${tr('Keine passenden Aufgaben.','No matching tasks.')}</p>
       </div>${archived?'':availability(e)}</div>`;
@@ -144,7 +147,7 @@
       <h1>${tr('Prüfungen','Exam prep')}</h1><p>${tr('Wähle selbst, was du üben möchtest.','Choose what you want to practice.')}</p></div>
       ${button('archive',archived?tr('Aktuell','Upcoming'):tr('Archiv','Archive'))}</div>
       ${archived?'':`<details class="panel exam-create" ${e?'':'open'}><summary>+ ${tr('Prüfung oder Abgabe','Exam or deadline')}</summary>${editor()}</details>`}
-      <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}">${h(x.title)} · ${dateLabel(x.deadline)}</button>`).join('')}</div>
+      <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
       ${e?practice(e):archived?tr('Noch keine vergangenen Termine.','No past dates yet.'):''}`;
     search();
   }
@@ -184,7 +187,7 @@
       openTaskReview(id,{...t,practiceAttempt:true,exercise_review:null,exercise_review_gpt:null});
       document.querySelector('#review-form').dataset.examId=current().id;
       document.querySelector('#review-form .modal-actions [type=submit]').textContent=tr('Versuch speichern','Save attempt');
-      document.querySelector('.modal-header h2').textContent=tr('Neuer Versuch · ','New attempt · ')+t.title;
+      document.querySelector('.modal-header h2').textContent=tr('Neuer Versuch','New attempt')+separator()+t.title;
     }else {
       const result=await send(action,{task_id:id});
       if(result && action==='remove' && filter==='selected' && !current()?.items.some(item=>item.selected)){

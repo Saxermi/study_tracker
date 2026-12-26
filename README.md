@@ -329,7 +329,7 @@ Contributions are welcome via [issues](https://github.com/Saxermi/study_tracker/
 
 ### Exam prep and appearance
 
-Select **Settings → Design → Modern / Legacy** to switch instantly. The choice is stored in this browser, independently of language, account data and light/dark mode.
+Select **Settings → Design** to switch between Folio, Modern and Legacy. Folio is the default for browsers without a saved preference. It places navigation above the workspace on desktop, stacks board columns on phones and keeps subject colors as narrow bars next to their labels. The choice is stored in this browser, independently of language, account data and light/dark mode.
 
 In **Exam prep** add an exam or project deadline for a subject. Select individual open tasks or choose **Solved → Practice again**, including archived completed tasks. **Selected** is your practice list. **Errors & help** uses the latest available assessment per source for each problem. Choose Self or GPT to see partial or incorrect outcomes, issues, skill gaps and help ratings of at least 3/5. An unassessed attempt does not clear earlier evidence.
 

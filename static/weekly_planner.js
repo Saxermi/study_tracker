@@ -261,8 +261,8 @@
     const cards=visible.slice(0,80).map(t=>{
       const sub=subjects.find(s=>s.id===t.subject_id);
       const used=secondsByTask(t.id);
-      return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+' · '+h(localDate(new Date(t.completed_at)))+
-        (goals.has(t.id)?' · Wochenziel erreicht':'')+(used>0?' · '+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
+      return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+StudyI18n.separator()+h(localDate(new Date(t.completed_at)))+
+        (goals.has(t.id)?StudyI18n.separator()+'Wochenziel erreicht':'')+(used>0?StudyI18n.separator()+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
     }).join('');
     const effort=subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer);
     const effortRows=effort.rows.filter(r=>r.target!=null||r.seconds>0);

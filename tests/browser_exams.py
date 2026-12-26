@@ -34,16 +34,28 @@ def exercise(page, url):
             page.click(selector)
         assert response.value.ok
 
+    expect(page.locator("html")).to_have_attribute("data-design", "folio")
     for width in (1440, 390):
         page.set_viewport_size(dict(width=width, height=900))
         nav('settings')
-        for design in ("legacy", "modern"):
+        for design in ("legacy", "modern", "folio"):
             page.select_option("#design-choice", design)
             page.reload()
             page.wait_for_selector("#app")
             expect(page.locator("html")).to_have_attribute("data-design", design)
             expect(page.locator("#design-choice")).to_have_value(design)
+        page.click(".topbar .theme-toggle")
+        page.reload()
+        page.wait_for_selector("#app")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.click(".topbar .theme-toggle")
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
         nav("overview")
+        expect(page.locator(".focus-label i")).to_be_hidden()
+        if width == 390:
+            page.click("#mobile-toggle")
+            page.keyboard.press("Escape")
+            expect(page.locator("#sidebar")).to_be_hidden()
         page.click("#timer-start")
         for action in ("pause", "resume", "break-start", "break-end", "discard"):
             page.click(f'[data-productivity-timer-action="{action}"]')
@@ -59,6 +71,8 @@ def exercise(page, url):
     nav("board")
     page.click(".task-card [data-task-check]")
     page.wait_for_selector(".task-card [data-task-start]:disabled")
+    expect(page.locator(".status-dot").first).to_be_hidden()
+    expect(page.locator(".task-subject .subject-dot")).to_be_visible()
     nav("exams")
     page.fill("[data-form=create] [name=title]", "Optimization")
     page.fill("[data-form=create] [name=deadline]", "2099-01-28")
@@ -79,6 +93,14 @@ def exercise(page, url):
     page.reload()
     page.wait_for_selector(".exam-row")
     expect(page.locator("[data-form=budget] input")).to_have_value("3.5")
+    for width in (320, 768, 1101, 1440, 390):
+        page.set_viewport_size(dict(width=width, height=900))
+        for route in ("board", "settings", "overview", "exams"):
+            nav(route)
+            expect(page.locator("#page-" + route)).to_be_visible()
+            assert page.url.endswith("#" + route)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (route, width)
+        expect(page.locator(".exam-row")).to_have_count(1)
     page.click(".exam-work > details > summary")
     page.fill("[data-form=edit] [name=deadline]", "2000-01-28")
     save("[data-form=edit] button")
