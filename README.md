@@ -49,7 +49,7 @@ STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
 | --- | --- |
 | **Overview** | Check today's focus time, weekly goal, recent sessions and study-time charts. |
 | **Today** | Pin individual tasks, pick a daily Top 3, compare estimates with available minutes and record a weekly reflection. |
-| **Week** | Choose weekly outcomes, assign tasks to days, schedule recurring lectures and confirm attendance. |
+| **Week** | Plan study time per subject, choose weekly outcomes, assign tasks to days, schedule recurring lectures and confirm attendance. |
 | **Kanban board** | Manage assignments and standalone subtasks, deadlines, priorities, tags, estimates and completed work. |
 | **Focus Mode** | Work in a quiet overlay, track breaks, leave a resume note and optionally finish a task with feedback. |
 | **Study history** | Review, add, edit or delete sessions and inspect recorded breaks. |
@@ -101,6 +101,8 @@ Three optional planning tools help you turn that shortlist into a realistic day:
 ### Week: plan outcomes and recurring lectures
 
 The optional **Week** page provides a Monday–Sunday plan. Choose up to three desired weekly outcomes, then assign open tasks to individual days. Weekly scheduling does not change Kanban status or automatically pin tasks to Today.
+
+For the selected week, you can set a **time budget per subject** in hours, even without assigning tasks. For example, if you plan four hours for mathematics and spend 90 minutes working on an unfinished problem, those 90 minutes count toward your budget. Breaks are excluded. **Today** shows progress for the current week.
 
 Add a recurring lecture once with its course, weekday, start/end time, first date, optional end date and timezone. Its occurrences appear in the weekly timetable. After an occurrence ends, the app can ask whether you attended, missed it or were excused. Attendance is never inferred from a calendar entry; prompts are shown inside StudyTracker, not via operating-system notifications.
 
