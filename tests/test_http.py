@@ -14,6 +14,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server
 
 class HTTPTests(TestCase):
+    def test_delete_one_session_is_profile_scoped(self):
+        owner = self.login_admin()['user']['id']
+        for seconds in (900, 1800):
+            status, result = self.request('/api/sessions', 'POST', {
+                'subject_id': 'mathe', 'started_at': server.iso(), 'duration_seconds': seconds})
+            self.assertEqual(status, 200)
+        selected, kept = result['state']['sessions']
+        path = '/api/sessions/' + selected['id']
+        credentials = {'username': 'sam', 'password': 'sam-password-1234'}
+        self.request('/api/users', 'POST', dict(credentials, display_name='Sam'))
+        other = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+        sam = self.request('/api/auth/login', 'POST', credentials, client=other)[1]['user']
+        self.assertEqual(self.request(path, 'DELETE', {}, client=other)[0], 404)
+        self.assertEqual(self.request(path, 'DELETE', {'expected_user_id': sam['id']})[0], 409)
+        self.assertEqual(self.request('/api/state')[1]['state']['sessions'], [selected, kept])
+        self.assertEqual(self.request(path, 'DELETE', {'expected_user_id': owner})[0], 200)
+        self.assertEqual(self.request('/api/state')[1]['state']['sessions'], [kept])
+        self.assertEqual(self.request('/api/state', client=other)[1]['state']['sessions'], [])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.data_patch = mock.patch.object(server,'DATA_DIR',Path(self.tmp.name)/'data')

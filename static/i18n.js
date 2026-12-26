@@ -73,7 +73,7 @@ const TRANSLATIONS = {
  'DETAILS':'DETAILS','Aufgaben & Abweichungen':'Tasks & differences','Aufgabe':'Task','Geschätzt':'Estimated','Ist':'Actual','Abweichung':'Difference','Status':'Status',
  'DEIN LERNJOURNAL':'YOUR STUDY JOURNAL','Lern':'Study','historie.':'history.',
  'Jede Lernsession – mit Aufgaben, Pausen und Methoden.':'Every study session, including tasks, breaks and methods.',
- 'Lernzeiten durchsuchen …':'Search study sessions…','Lerneinheit':'Study session','Datum':'Date','Eintrag bearbeiten':'Edit entry',
+ 'Lernzeiten durchsuchen …':'Search study sessions…','Lerneinheit':'Study session','Datum':'Date','Eintrag bearbeiten':'Edit entry','Eintrag löschen':'Delete entry',
  'Aufgabe gelöscht':'Deleted task','Noch keine Lerneinheiten.':'No study sessions yet.',
  'DEIN WISSEN IN KATEGORIEN':'ORGANIZE YOUR SUBJECTS','Fächer':'Subjects','& Ziele.':'& goals.',
  'Verwalte deine Themen und den Wochenaufwand.':'Manage subjects and optional weekly goals.',
