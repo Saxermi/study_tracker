@@ -80,7 +80,7 @@ function niceTooltip(text){return escapeHtml(text)}
 function weekStart(now=Date.now()){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d}
 function sessionForWeek(includeActive=true){const end=Date.now();return sessionsInWindow(weekStart(end).getTime(),includeActive,end)}
 function localTimestamp(){let d=new Date();return dateKey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
-function showPage(page){if(!['overview','today','week','done','board','insights','history','subjects','settings'].includes(page))page='overview';currentPage=page;$$('.page').forEach(p=>p.classList.toggle('visible',p.id==='page-'+page));$$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#crumb-current').textContent={overview:'Übersicht',today:'Heute',week:'Woche',done:'Erfolge',board:'Kanban-Board',insights:'Auswertungen',history:'Lernhistorie',subjects:'Fächer & Ziele',settings:'Einstellungen'}[page];$('#sidebar').classList.remove('open');if(location.hash.slice(1)!==page)history.replaceState(null,'','#'+page);renderVisiblePage()}
+function showPage(page){if(!['overview','today','week','exams','done','board','insights','history','subjects','settings'].includes(page))page='overview';currentPage=page;$$('.page').forEach(p=>p.classList.toggle('visible',p.id==='page-'+page));$$('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#crumb-current').textContent={overview:'Übersicht',today:'Heute',week:'Woche',exams:'Prüfungen',done:'Erfolge',board:'Kanban-Board',insights:'Auswertungen',history:'Lernhistorie',subjects:'Fächer & Ziele',settings:'Einstellungen'}[page];$('#sidebar').classList.remove('open');if(location.hash.slice(1)!==page)history.replaceState(null,'','#'+page);renderVisiblePage()}
 function renderVisiblePage(){
  if(!state)return;
  if(document.hidden){renderPending=true;return}
@@ -91,6 +91,7 @@ function renderVisiblePage(){
  else if(currentPage==='history')renderHistory();
  else if(currentPage==='subjects')renderSubjects();
  else if(currentPage==='settings')renderSettings();
+ else if(currentPage==='exams')window.renderExams?.();
  else if(currentPage==='week')window.renderWeeklyPlanner?.();
  else if(currentPage==='done')window.renderAccomplishments?.();
  window.renderProductivity?.();
@@ -535,8 +536,8 @@ function enhanceReviewDialog(task){
  renderReviewComparison();
 }
 
-function openTaskReview(id){
- const t=taskById(id);if(!t)return;
+function openTaskReview(id, source=taskById(id)){
+ const t=source;if(!t)return;
  const l=reviewLang();editId=id;reviewDraft=Object.fromEntries(REVIEW_FIELDS.map(k=>[k,t.exercise_review?.[k]??null]));reviewPrompt=reviewPromptFor(t,l);reviewAppliedJson='';reviewManualFields=new Set();
  modalOpen('exercise-review',l.title,'EXERCISE · REVIEW',`<form class="modal-form" id="review-form"><p class="inside-hint">${l.hint}</p><div id="review-fields"></div><div class="review-copy-shortcut"><span>${l.prompt}</span><button class="btn outline" type="button" id="review-copy">${icon('copy')} ${l.copy}</button></div><details class="review-ai"><summary>${StudyI18n.language==='en'?'Show prompt and paste response':'Prompt anzeigen und Antwort einfügen'}</summary><p class="inside-hint">${l.note} ${StudyI18n.language==='en'?'Pasted JSON is also included when you click Save; manual choices take precedence.':'Eingefügtes JSON wird auch beim Speichern übernommen; manuelle Angaben haben Vorrang.'}</p><textarea id="review-prompt" readonly rows="7">${escapeHtml(reviewPrompt)}</textarea><label>${l.paste}<textarea id="review-json" rows="5" placeholder='{"difficulty": null, "outcome": null, "issue": null, "help_total": null, "help_chatgpt": null}'></textarea></label><button class="btn outline" type="button" id="review-apply">${l.apply}</button></details><div class="modal-actions"><span class="spacer"></span><button class="btn outline" type="button" data-modal-cancel>${l.skip}</button><button class="btn primary" type="submit">${l.save}</button></div></form>`);
  renderReviewControls();enhanceReviewDialog(t);
@@ -580,16 +581,19 @@ async function saveExerciseReview(){
  buttons.forEach(el=>{el.disabled=true});
  const taskId=editId;
  try{
-  const result=await mutate('/api/tasks/'+taskId+'/review','PATCH',{self:reviewDraft,gpt:g.data});
+  const examId=$('#review-form')?.dataset?.examId;
+  const result=examId
+    ? await mutate('/api/exams','POST',{action:'attempt',exam_id:examId,task_id:taskId,self:reviewDraft,gpt:g.data})
+    : await mutate('/api/tasks/'+taskId+'/review','PATCH',{self:reviewDraft,gpt:g.data});
   if(!result)return false;
-  const saved=result.state?.tasks?.find(t=>t.id===taskId)?.exercise_review_gpt??null;
+  const saved=examId ? result.attempt?.gpt : result.state?.tasks?.find(t=>t.id===taskId)?.exercise_review_gpt??null;
   if(!StudyExerciseReview.matchesPersistedFeedback(g.data,saved)){
    const message=en?'GPT assessment was not confirmed in the saved task. Keep this dialog open and retry or report the error.':'GPT-Einschätzung wurde in der gespeicherten Aufgabe nicht bestätigt. Dialog geöffnet lassen und erneut versuchen oder Fehler melden.';
    const source=$('#review-gpt-status');if(source){source.textContent=message;source.classList.add('error')}
    toast(message,true);return false;
   }
   reviewGptDraft=saved;reviewGptOriginalText=saved?JSON.stringify(saved,null,2):'';reviewGptCleared=false;
-  modalClose();toast(en?'Assessments saved and GPT feedback verified.':'Bewertungen gespeichert und GPT-Feedback überprüft.');
+  modalClose();toast(examId?(en?'Attempt saved.':'Versuch gespeichert.'):en?'Assessments saved and GPT feedback verified.':'Bewertungen gespeichert und GPT-Feedback überprüft.');
   return true;
  }finally{
   reviewSaving=false;

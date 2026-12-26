@@ -2,6 +2,7 @@
 // Presentation-only localization. API payloads, IDs, JSON keys and agent schema remain language-neutral.
 (() => {
 const TRANSLATIONS = {
+ "Prüfungen":"Exam prep",
  'DEIN LERNSTUDIO':'YOUR STUDY SPACE','WILLKOMMEN BEI STUDYTRACKER':'WELCOME TO STUDYTRACKER',
  'Schön, dass du da bist':'Welcome back','Schön, dass du da bist.':'Welcome back.',
  'Starte dein':'Start your','Lernstudio.':'study space.',
@@ -408,3 +409,19 @@ function setTheme(value){theme=value==='dark'?'dark':'light';localStorage.setIte
 function bind(){document.querySelectorAll('.lang-toggle').forEach(b=>b.addEventListener('click',()=>setLanguage(language==='de'?'en':'de')));document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark')));observer=new MutationObserver(records=>{if(records.some(r=>!skip(r.target.nodeType===1?r.target:r.target.parentElement)))schedule()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});schedule()}
 window.StudyI18n={bind,apply,schedule,setLanguage,setTheme,translate,locale:()=>language==='en'?'en-GB':'de-CH',get language(){return language},get theme(){return theme}};
 })();
+
+// Like language and theme, appearance belongs to this browser.
+{
+ const choice = document.getElementById('design-choice');
+ if (choice) {
+   const root = document.documentElement;
+   try { root.dataset.design = localStorage.getItem('studytracker.design') === 'legacy' ? 'legacy' : 'modern'; }
+   catch { root.dataset.design = 'modern'; }
+   choice.value = root.dataset.design || 'legacy';
+   choice.addEventListener('change', () => {
+     root.dataset.design = choice.value;
+     try { localStorage.setItem('studytracker.design', choice.value); }
+     catch { /* Still allow switching for the current page. */ }
+   });
+ }
+}

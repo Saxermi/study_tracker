@@ -305,6 +305,7 @@
       if(force||Date.now()-lastAttendanceCheck>=60000)renderAttendance();
     };
   }
+  if(typeof window!=="undefined")window.StudyWeek={localDate,monday,subjectFocusSeconds,fmtFocus};
   if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures,focusFilmComparison,subjectFocusSeconds,subjectWeekStats,fmtFocus};
   if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',init);
 })();
