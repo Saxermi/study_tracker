@@ -106,6 +106,9 @@ def exercise(page, url):
     page.click('[data-exam=wall]')
     expect(page.locator('.paper-sheet h2')).to_have_text("Ohne Woche")
     expect(page.locator('.paper-sheet .marked [data-wall=mark]')).to_have_count(1)
+    page.click('[data-wall=progress]')
+    expect(page.locator('.practice-meter.overall')).to_contain_text('1 davon wieder offen')
+    page.click('[data-wall=progress]')
     page.click('[data-wall=edit]')
     page.fill('.wall-edit input', 'Blatt 3')
     save('.wall-edit [type=submit]')
@@ -161,11 +164,57 @@ def exercise(page, url):
     expect(page.locator('.paper-sheet')).to_have_count(2)
     expect(page.locator('.marked')).to_have_count(0)
     expect(page.locator('.sheet-subject').first).to_contain_text('Exam A')
-    save('.paper-sheet:first-child [data-wall=add]')
-    save('.paper-sheet:last-child [data-wall=add]')
+    page.click('[data-zoom=fit]')
+    expect(page.locator('[data-zoom=fit]')).to_have_attribute('aria-pressed', 'true')
+    for width, height in ((1440, 900), (390, 844)):
+        page.set_viewport_size(dict(width=width, height=height))
+        page.click('[data-zoom=fit]')
+        assert page.evaluate('''[...document.querySelectorAll('.paper-sheet,.day-slip')].every(el=>{
+          const box=el.getBoundingClientRect();
+          return box.top>=document.querySelector('.wall-zoom').getBoundingClientRect().bottom-1
+            && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth;
+        })''')
+    page.locator('.wall-zoom input[type=range]').fill('55')
+    page.locator('.wall-zoom input[type=range]').press('ArrowRight')
+    expect(page.locator('.wall-zoom output')).to_have_text('56%')
+    requests = []
+    page.on('request', lambda r: requests.append(r) if r.url.endswith('/api/exams') else None)
+    page.click('[data-wall=choose]')
+    choices = page.locator('[data-wall=toggle]')
+    page.fill('.wall-date', '2098-12-23')
+    expect(page.locator('.wall-zoom output')).to_have_text('56%')
+    page.click('.wall-selection [data-wall=today]')
+    choices.first.press('Enter')
+    choices.first.press('Space')
+    expect(choices.first).to_have_attribute('aria-pressed', 'false')
+    choices.last.click()
+    page.click('[data-wall=clear]')
+    expect(page.locator('[data-wall=commit]')).to_be_disabled()
+    choices.first.click()
+    page.click('[data-wall=cancel]')
+    expect(page.locator('.day-slip li')).to_have_count(0)
+    page.click('[data-wall=choose]')
+    choices.first.click()
+    page.select_option('#wall-exam', index=2)
+    choices.last.click()
+    page.select_option('#wall-exam', '')
+    expect(page.locator('[data-wall=toggle][aria-pressed=true]')).to_have_count(2)
+    expect(page.locator('.day-slip li')).to_have_count(0)
+    assert not requests
+    save('[data-wall=commit]')
+    expect(page.locator('[data-wall=choose]')).to_be_visible()
+    assert len(requests) == 1
+    page.click('[data-wall=choose]')
+    expect(page.locator('[data-wall=toggle]:disabled')).to_have_count(2)
+    page.click('[data-wall=cancel]')
     expect(page.locator('.day-slip li')).to_have_count(2)
     save('.day-slip li:first-child [data-wall=mark]')
     page.reload()
+    expect(page.locator('.wall-zoom output')).to_have_text('56%')
+    page.click('[data-zoom=more]')
+    expect(page.locator('.wall-zoom output')).to_have_text('60%')
+    page.locator('.paper-sheet [data-zoom=note]').last.press('Enter')
+    expect(page.locator('.wall-zoom output')).to_have_text('100%')
     expect(page.locator('.paper-sheet .marked')).to_have_count(1)
     expect(page.locator('.day-slip .marked')).to_have_count(1)
     page.select_option('#wall-exam', index=2)
@@ -174,6 +223,26 @@ def exercise(page, url):
     expect(page.locator('.marked')).to_have_count(0)
     page.select_option('#wall-exam', '')
     expect(page.locator('.day-slip li')).to_have_count(2)
+    page.click('[data-wall=progress]')
+    for kind in ('overall', 'course', 'sheet'):
+        expect(page.locator('.practice-meter.' + kind)).to_contain_text('1 geübt / 1 offen')
+    page.select_option('#wall-exam', index=2)
+    expect(page.locator('.practice-meter.overall')).to_contain_text('0 geübt / 1 offen')
+    # Three linked parts create just one additional main exercise.
+    page.evaluate('''async () => {
+      const exam_id = document.querySelector('#wall-exam').value;
+      const create = async fields => (await api('/api/tasks','POST',{subject_id:'mathe',...fields})).task_id;
+      const parent_id = await create({title:'Aufgabe 4'});
+      for(const title of ['a','b','c']){
+        const task_id=await create({title,parent_id});
+        await api('/api/exams','POST',{action:'select',exam_id,task_id});
+      }
+    }''')
+    page.reload()
+    expect(page.locator('.paper-sheet li')).to_have_count(2)
+    save('.paper-sheet li:last-child [data-wall=mark]')
+    page.click('[data-wall=progress]')
+    expect(page.locator('.practice-meter.overall')).to_contain_text('1 geübt / 1 offen')
     nav('board')
     page.wait_for_selector(".task-card [data-task-start]:disabled")
     assert not errors, errors

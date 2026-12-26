@@ -1004,19 +1004,46 @@ def change_wall(state, exam, body):
             order[start], order[end] = order[end], order[start]
     else:
         err("Ungültige Zettelaktion.")
+    return write_wall_order(state, day, order)
+
+
+def append_wall_selection(state, body):
+    day, today = due(body.get("date")), due(body.get("today"))
+    refs = body.get("refs")
+    if not day or not today or not isinstance(refs, list) or not 1 <= len(refs) <= 5000:
+        err("Ungültige Tagesauswahl.")
+    active = {e["id"]: e for e in state["exams"] if e["deadline"] >= today}
+    rows = {}
+    order = dict.fromkeys(wall_order(state, day))
+    # Validate every pair before changing any exam's note.
+    for pair in refs:
+        if not isinstance(pair, list) or len(pair) != 2:
+            err("Ungültige Referenz.")
+        eid, tid = (txt(value, "ID", 80, True) for value in pair)
+        if eid not in active:
+            err("Prüfung nicht aktiv.")
+        if eid not in rows:
+            rows[eid] = wall_rows(state, active[eid])
+        if tid not in rows[eid]:
+            err("Aufgabe nicht mehr in der Prüfungsauswahl.")
+        order[eid, tid] = None
+    return write_wall_order(state, day, list(order))
+
+
+def write_wall_order(state, day, order):
     if order:
         state.setdefault("wall_order", {})[day] = [list(pair) for pair in order]
     else:
         state.get("wall_order", {}).pop(day, None)
-    # Only the source and (on a swap) its neighbour can change local order.
     local = {}
     for eid, tid in order:
         local.setdefault(eid, []).append(tid)
     for e in state["exams"]:
         if e["id"] in local:
-            e["wall"]["days"][day] = local[e["id"]]
-        elif e is exam:
-            wall["days"].pop(day, None)
+            wall = e.setdefault("wall", {"groups": {}, "days": {}})
+            wall["days"][day] = local[e["id"]]
+        elif "wall" in e:
+            e["wall"]["days"].pop(day, None)
     return {}
 
 
@@ -1096,6 +1123,8 @@ def restore_exams(s, rows):
 def change_exam(s, body):
     # Mutate only the requested link. Never replace history from client state.
     action = body.get("action")
+    if action == "wall-append":
+        return append_wall_selection(s, body)
     if action == "create":
         if len(s["exams"]) >= 500:
             err("Maximal 500 Prüfungen.")

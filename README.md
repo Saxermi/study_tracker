@@ -343,6 +343,12 @@ Optional browser regression check with Python Playwright and Chromium installed:
 
 Open **Exam prep → Study wall**. **All subjects** shows selected exercises from every active exam or deadline. Each subject uses its name and a soft version of its existing color. A subject without an active deadline has an **Add deadline** shortcut. Ordinary board tasks are never added automatically.
 
+**Fit all** measures the current sheets and daily note again when the viewport or selection changes. Use the slider or −/+ for manual zoom (1–160%). Select a sheet title to return to that sheet at 100%. The zoom setting survives reloads in the same tab for the same account. Browser zoom stays independent.
+
+**Select exercises** starts a temporary selection. Tap whole rows across sheets and filters, choose today, tomorrow or a date, then **Save selection** to append new entries in click order in one request. Blue outlines distinguish the draft from green practice marks. Cancel or reload discards the draft.
+
+**Progress** summarizes current practice by subject and source sheet within the active filter. Each main exercise counts once per exam. Reopened exercises count as open and keep their historical highlights.
+
 The daily note combines the existing notes for the chosen day. Every reference identifies both an exam and a main exercise. If two exams use the same exercise, their attempts stay independent. Filtering by exam narrows both the sheets and the daily note while preserving other entries. Past exams disappear from both views but keep their notes and attempts in the archive. Full JSON backups also store the cross-subject order. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
 
 - The wall groups linked parts under their main exercise. A sheet header such as “Blatt 3” with explicitly numbered “Aufgabe 1” and “Aufgabe 2” children is a container. Free-standing titles are not automatically linked as parts. Use the regular parent field for parts a/b/c.

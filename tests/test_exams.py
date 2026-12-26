@@ -168,7 +168,16 @@ class ExamTest(unittest.TestCase):
         c = (create('Second exam'), self.tid)
         for pair in (a, old, b, c):
             action(pair, 'select')
-            state = action(pair, 'wall-add')
+            if pair in (a, old):
+                state = action(pair, 'wall-add')
+        batch = dict(action='wall-append', date=day, today=day)
+        for invalid in (old, (self.eid, 'missing'), ['broken']):
+            with self.assertRaises(server.ClientError):
+                server.change_exam(state, dict(batch, refs=[list(b), list(invalid)]))
+            self.assertEqual(server.wall_order(state, day), [a, old])
+        for _ in range(2):
+            state = self.api('/api/exams', dict(batch, refs=list(map(list, [b, a, b, c]))))['state']
+            self.assertEqual(server.wall_order(state, day), [a, old, b, c])
         state.pop('wall_order')  # original per-exam-only JSON backup
         restored = server.validate_backup(state)
         self.assertEqual(server.wall_order(restored, day), [a, old, b, c])
