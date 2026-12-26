@@ -306,8 +306,8 @@
     const cards=visible.slice(0,80).map(t=>{
       const sub=subjects.find(s=>s.id===t.subject_id);
       const used=secondsByTask(t.id);
-      return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+' · '+h(localDate(new Date(t.completed_at)))+
-        (goals.has(t.id)?' · Wochenziel erreicht':'')+(used>0?' · '+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
+      return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+StudyI18n.separator()+h(localDate(new Date(t.completed_at)))+
+        (goals.has(t.id)?StudyI18n.separator()+'Wochenziel erreicht':'')+(used>0?StudyI18n.separator()+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
     }).join('');
     root.innerHTML=accomplishmentsEffort(week)+
       '<section class="panel accomplishments-intro"><div><span class="eyebrow">DEINE ERGEBNISSE</span><h3>'+visible.length+' abgeschlossene Ergebnisse</h3>'+
@@ -346,6 +346,7 @@
       if(force||Date.now()-lastAttendanceCheck>=60000)renderAttendance();
     };
   }
+  if(typeof window!=="undefined")window.StudyWeek={localDate,monday,subjectFocusSeconds,fmtFocus};
   if(typeof module==='object'&&module.exports)module.exports={localDate,monday,offsetDay,datesInWeek,lectureOccurs,lecturePassed,outstandingLectures,focusFilmComparison,subjectFocusSeconds,subjectWeekStats,fmtFocus};
   if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',init);
 })();

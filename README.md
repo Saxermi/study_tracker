@@ -326,3 +326,15 @@ See the [GitHub Actions test workflow](.github/workflows/tests.yml). Tests cover
 **Scope and limitations:** No built-in email reader, autonomous cloud AI, native mobile application, spaced-repetition engine, exam mode or per-attempt exercise history. Planning tools are optional, and time tracked is not a validated measure of learning quality. The app is intended for local, single-writer use.
 
 Contributions are welcome via [issues](https://github.com/Saxermi/study_tracker/issues) and pull requests. Licensed under the [MIT License](LICENSE).
+
+### Exam prep and appearance
+
+Select **Settings → Design** to switch between Folio, Modern and Legacy. Folio is the default for browsers without a saved preference. It places navigation above the workspace on desktop, stacks board columns on phones and keeps subject colors as narrow bars next to their labels. The choice is stored in this browser, independently of language, account data and light/dark mode.
+
+In **Exam prep** add an exam or project deadline for a subject. Select individual open tasks or choose **Solved → Practice again**, including archived completed tasks. **Selected** is your practice list. **Errors & help** uses the latest available assessment per source for each problem. Choose Self or GPT to see partial or incorrect outcomes, issues, skill gaps and help ratings of at least 3/5. An unassessed attempt does not clear earlier evidence.
+
+Use **Log attempt** to save an optional assessment with the existing copy/paste prompt. Saving advances the practice count, even for a partial answer. **Retry** puts it back in the remaining count. Deselecting keeps prior attempts. Board completion, original ratings, sessions and parent status stay unchanged. Deleting the underlying task also removes its exam links and attempts. Full JSON backups include exams and attempts. The task CSV and Insights still describe original tasks.
+
+**My time** edits the shared daily capacity and weekly subject budget. Pick a day to choose the week. Save each field separately and clear it to remove a limit. No sessions are scheduled. Exams stay visible through their local deadline, then appear in **Archive**. Edit the date there to bring one back.
+
+Optional browser regression check with Python Playwright and Chromium installed: run `python tests/browser_exams.py`. The test starts a separate local instance with temporary profile and backup folders.

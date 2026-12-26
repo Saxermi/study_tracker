@@ -65,6 +65,9 @@
     return [
       de?'Bewerte, wie selbstständig ich die Aufgabe gelöst habe. Nutze ausschließlich Belege aus diesem Chat.':'Assess how independently I solved this exercise using only evidence from the conversation.',
       ...PROMPT_RULES[lang],'',
+      ...(task?.practiceAttempt ? [de
+        ? 'Bewerte nur diesen Versuch, alle sichtbaren Teilaufgaben eingeschlossen. Falls belegt, nenne in weakness die Teilaufgabe und den ersten falschen Schritt, in skill_gap eine wiederverwendbare Fähigkeit und in next_action eine überprüfbare Übung ohne Lösung.'
+        : 'Assess this attempt only, including all observed parts. Where evidenced, put the part and first wrong step in weakness, a reusable skill label in skill_gap and a testable drill without the answer in next_action.'] : []),
       de?'Beispiel (FIKTIV: Zahlen NICHT übernehmen):':'Example (ILLUSTRATIVE ONLY: DO NOT copy scores):','',
       fence+'json',JSON.stringify(PROMPT_EXAMPLES[lang],null,2),fence,'',
       (de?'Aufgabe: ':'Exercise: ')+(task?.title||'-'),

@@ -434,6 +434,7 @@ def load_profile(user_id: str):
     if data.get("version") != 2:
         err("Profilformat nicht unterstützt.", 500)
     # Non-destructive migration for existing v2 accounts and JSON files.
+    data.setdefault("exams", [])
     data.setdefault("semesters", [])
     data.setdefault("settings", {}).setdefault("weekly_goal_minutes", None)
     data["settings"].setdefault("focus_mode_enabled", True)
@@ -858,12 +859,114 @@ def add_agent_tasks(state, payload):
     return {"added": added, "skipped": skipped, "batch_id": batch_id, "already_imported": False}
 
 
+def exam_fields(s, data):
+    if not isinstance(data, dict):
+        err("Ungültige Prüfung.")
+    sid = txt(data.get("subject_id"), "Fach", 80, True)
+    subject(s, sid)
+    deadline = due(data.get("deadline"))
+    if not deadline:
+        err("Datum fehlt.")
+    return {"title": txt(data.get("title"), "Titel", 140, True),
+            "subject_id": sid, "deadline": deadline}
+
+
+def restore_exams(s, rows):
+    if not isinstance(rows, list) or len(rows) > 500:
+        err("Ungültige Prüfungsliste.")
+    seen, exams = set(), []
+    valid_ids = {t["id"] for t in s["tasks"]}
+    for raw in rows:
+        exam = exam_fields(s, raw)
+        eid = txt(raw.get("id"), "ID", 80, True)
+        items = raw.get("items")
+        if eid in seen or not isinstance(items, list) or len(items) > 5000:
+            err("Ungültige Prüfungsauswahl.")
+        seen.add(eid)
+        selected = set()
+        exam.update(id=eid, items=[])
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(item.get("selected"), bool) or not isinstance(item.get("done"), bool):
+                err("Ungültige Auswahl.")
+            tid = txt(item.get("task_id"), "Aufgabe", 80, True)
+            attempts = item.get("attempts")
+            if tid not in valid_ids or tid in selected or not isinstance(attempts, list) or len(attempts) > 1000:
+                err("Ungültige Versuche.")
+            selected.add(tid)
+            history = []
+            for a in attempts:
+                if not isinstance(a, dict):
+                    err("Ungültiger Versuch.")
+                history.append({"at": timestamp(a.get("at")).isoformat(timespec="seconds"),
+                                "self": validate_exercise_review(a.get("self")),
+                                "gpt": validate_exercise_review(a.get("gpt"))})
+            exam["items"].append({**{k: item[k] for k in ("selected", "done")},
+                                  "task_id": tid, "attempts": history})
+        exams.append(exam)
+    return exams
+
+
+def change_exam(s, body):
+    # Mutate only the requested link. Never replace history from client state.
+    action = body.get("action")
+    if action == "create":
+        if len(s["exams"]) >= 500:
+            err("Maximal 500 Prüfungen.")
+        exam = dict(exam_fields(s, body), id=uid(), items=[])
+        s["exams"].append(exam)
+        return {"exam_id": exam["id"]}
+    exam = next((e for e in s["exams"] if e["id"] == body.get("exam_id")), None)
+    if not exam:
+        err("Prüfung nicht gefunden.", 404)
+    if action == "edit":
+        exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline")}))
+        return {}
+    if action == "budget":
+        week = due(body.get("week_start"))
+        plans = s["productivity"]["weekly_plans"]
+        old = plans.get(week, {})
+        budgets = {**old.get("subject_minutes", {}), exam["subject_id"]: body.get("minutes")}
+        plans[week] = weekly_plan_fields(s, week, {**old, "subject_minutes": budgets})
+        for key in sorted(plans)[:-156]:
+            plans.pop(key)
+        return {}
+    t = task(s, body.get("task_id"))
+    item = next((i for i in exam["items"] if i["task_id"] == t["id"]), None)
+    if action == "select":
+        if not item:
+            if len(exam["items"]) >= 5000 or t["subject_id"] != exam["subject_id"]:
+                err("Unpassende Auswahl.")
+            item = {"task_id": t["id"], "attempts": [], "done": False, "selected": False}
+            exam["items"].append(item)
+        if not item["selected"]:
+            item.update(selected=True, done=False)
+    elif not item or not item["selected"]:
+        err("Aufgabe nicht ausgewählt.")
+    elif action == "remove":
+        item["selected"] = False
+    elif action == "retry":
+        item["done"] = False
+    elif action == "attempt":
+        if item["done"] or len(item["attempts"]) >= 1000:
+            err("Kein offener Versuch.")
+        attempt = {"at": iso(), "self": validate_exercise_review(body.get("self")),
+                   "gpt": validate_exercise_review(body.get("gpt"))}
+        item["attempts"].append(attempt)
+        item["done"] = True
+        return {"attempt": attempt}
+    else:
+        err("Ungültige Prüfungsaktion.")
+    return {}
+
+
 def mutate(user_id, method, path, body):
     with LOCK:
         s = load_profile(user_id)
         parts = path.strip("/").split("/")
         message = {}
-        if path == "/api/semesters" and method == "POST":
+        if path == "/api/exams" and method == "POST":
+            message = change_exam(s, body)
+        elif path == "/api/semesters" and method == "POST":
             name = txt(body.get("name", ""), "Semestername", 80, True)
             if any(x["name"].casefold() == name.casefold() for x in s["semesters"]):
                 err("Semester existiert bereits.")
@@ -1060,6 +1163,8 @@ def mutate(user_id, method, path, body):
                     # Deleting a parent never deletes valuable children or their sessions.
                     child["parent_id"] = None
             s["tasks"] = [t for t in s["tasks"] if t["id"] != row["id"]]
+            for exam in s["exams"]:
+                exam["items"] = [i for i in exam["items"] if i["task_id"] != row["id"]]
             for plan in s["productivity"]["daily_plans"].values():
                 plan["priority_ids"] = [i for i in plan["priority_ids"] if i != row["id"]]
             for weekplan in s["productivity"]["weekly_plans"].values():
@@ -1265,6 +1370,7 @@ def validate_backup(v):
                                      "at": timestamp(line.get("at", iso())).isoformat(timespec="seconds"),
                                      "added": number(line.get("added", 0), "Importanzahl", 0, 10000),
                                      "skipped": number(line.get("skipped", 0), "Duplikate", 0, 10000)})
+    s["exams"] = restore_exams(s, v.get("exams", []))
     s["productivity"] = validate_productivity(v.get("productivity"), s)
     return s
 
@@ -1449,7 +1555,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:
