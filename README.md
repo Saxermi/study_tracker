@@ -341,7 +341,9 @@ Optional browser regression check with Python Playwright and Chromium installed:
 
 ### Study wall (Lernwand)
 
-Open **Exam prep → Study wall** after selecting exercises for an exam. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
+Open **Exam prep → Study wall**. **All subjects** shows selected exercises from every active exam or deadline. Each subject uses its name and a soft version of its existing color. A subject without an active deadline has an **Add deadline** shortcut. Ordinary board tasks are never added automatically.
+
+The daily note combines the existing notes for the chosen day. Every reference identifies both an exam and a main exercise. If two exams use the same exercise, their attempts stay independent. Filtering by exam narrows both the sheets and the daily note while preserving other entries. Past exams disappear from both views but keep their notes and attempts in the archive. Full JSON backups also store the cross-subject order. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
 
 - The wall groups linked parts under their main exercise. A sheet header such as “Blatt 3” with explicitly numbered “Aufgabe 1” and “Aufgabe 2” children is a container. Free-standing titles are not automatically linked as parts. Use the regular parent field for parts a/b/c.
 - Explicit labels at the start of an exercise tag or title, such as “Blatt 3”, “Week 5” or “Exercise sheet 7”, supply the grouping. No planner, deadline or activity dates are used. **Assign weeks** lets you set any short label, save an empty label for **Unassigned**, or return to the source label. Overrides apply only to this exam.

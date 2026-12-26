@@ -138,3 +138,43 @@ li:nth-child(even).marked .ink {
   from { background-size: 0 55%, 0 100%; background-position: left 55%, left center; }
   to { background-size: 100% 55%, 98% 100%; background-position: left 55%, left center; }
 }
+
+/* Keep the existing subject hue on paper, even for very dark or light colors.
+   A printed name always accompanies it. The green ink means practice only. */
+.study-wall .paper-sheet:nth-child(n) {
+  background-color: color-mix(in srgb, var(--subject) 32%, #fffdeb);
+}
+[data-theme="dark"] .study-wall .paper-sheet:nth-child(n) {
+  background-color: color-mix(in srgb, var(--subject) 24%, #20232b);
+}
+.sheet-subject {
+  display: block;
+  font: 650 14px/1.4 system-ui,sans-serif;
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.day-slip .wall-line > .slip-source {
+  border-left: 5px solid var(--subject);
+  background: color-mix(in srgb, var(--subject) 26%, #fffdec);
+  padding: 4px 8px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-theme="dark"] .day-slip .wall-line > .slip-source {
+  background: color-mix(in srgb, var(--subject) 24%, #20232b);
+}
+.wall-missing { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px; color:var(--muted); }
+.wall-head select { max-width: min(100%, 38rem); }
+.wall-head .btn, .wall-missing .btn { white-space:normal; overflow-wrap:anywhere; }
+.paper-board .wall-line > *, .wall-sheets > p { min-width: 0; }
+[data-theme="dark"] .study-wall .wall-sheets > p { color: var(--ink) !important; }
+.course-stack { display:grid; min-width:0; gap:28px; align-content:start; }
+@media(max-width:540px){
+  .course-stack { gap:18px; }
+}
+@media(max-width:400px){
+  :root[data-design="legacy"] .main:has(.visible .study-wall) .topbar { padding-inline:10px; }
+  :root[data-design="legacy"] .main:has(.visible .study-wall) .crumb { display:none; }
+  :root[data-design="legacy"] .main:has(.visible .study-wall) .top-actions { width:100%; justify-content:space-between; }
+}

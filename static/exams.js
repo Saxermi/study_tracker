@@ -145,13 +145,13 @@
     }
     selected=e?.id;
     root.dataset.noTranslate='';
-    if(e && !archived && StudyWall.preferred()===e.id){
-      StudyWall.render(root,e,rows);
+    if(!archived && (StudyWall.preferred()==='' || (e && StudyWall.preferred()===e.id))){
+      StudyWall.render(root,StudyWall.preferred()===''?null:e,rows);
       return;
     }
     root.innerHTML=`<div class="page-heading"><div><span class="eyebrow">${tr('IN DEINEM TEMPO','AT YOUR PACE')}</span>
       <h1>${tr('Prüfungen','Exam prep')}</h1><p>${tr('Wähle selbst, was du üben möchtest.','Choose what you want to practice.')}</p></div>
-      <div class="exam-view-switch">${e&&!archived?button('wall',tr('Lernwand','Study wall'),e.id,'primary'):''}
+      <div class="exam-view-switch">${!archived?button('wall',tr('Lernwand','Study wall'),'','primary'):''}
       ${button('archive',archived?tr('Aktuell','Upcoming'):tr('Archiv','Archive'))}</div></div>
       ${archived?'':`<details class="panel exam-create" ${e?'':'open'}><summary>+ ${tr('Prüfung oder Abgabe','Exam or deadline')}</summary>${editor()}</details>`}
       <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
@@ -164,7 +164,12 @@
   });
   root.addEventListener('change',event=>{
     const {id,value}=event.target;
-    if(id==='wall-exam'){selected=value;StudyWall.open(value);render();return}
+    if(id==='wall-exam'){
+      if(value)selected=value;
+      StudyWall.open(value,true);render();
+      root.querySelector('#wall-exam')?.focus({preventScroll:true});
+      return;
+    }
     if(id==='exam-source'){source=value;render()}
     if(id==='exam-day'&&value){day=value;render()}
   });
@@ -188,9 +193,18 @@
     const b=event.target.closest('[data-exam]');
     if(!b)return;
     const {exam:action,id}=b.dataset;
+    if(action==='add-subject'){
+      StudyWall.open(null);
+      render();
+      const create=root.querySelector('.exam-create');
+      create.open=true;
+      create.querySelector('[name=subject_id]').value=id;
+      create.querySelector('[name=title]').focus();
+      return;
+    }
     if(action==='wall'||action==='list'){
       StudyWall.open(action==='wall'?id:null);
-      filter=current().items.some(item=>item.selected)?'selected':'all';query='';
+      filter=current()?.items.some(item=>item.selected)?'selected':'all';query='';
       render();
       root.querySelector('[data-exam="'+(action==='wall'?'list':'wall')+'"]')?.focus({preventScroll:true});
     }

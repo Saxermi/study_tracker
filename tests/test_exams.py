@@ -150,3 +150,41 @@ class ExamTest(unittest.TestCase):
         rows = server.wall_rows(state, state['exams'][0])
         self.assertEqual(list(rows), children)
         self.assertEqual({r['source'] for r in rows.values()}, {'Blatt 3'})
+
+    def test_mixed_day_order_and_independent_attempts(self):
+        day = '2027-01-05'
+        parser_task = self.api('/api/tasks', dict(subject_id='info', title='Parser'))['task_id']
+        def create(title, subject='mathe', deadline='2027-01-28'):
+            return self.api('/api/exams', dict(action='create', title=title,
+                            subject_id=subject, deadline=deadline))['exam_id']
+
+        def action(ref, name):
+            return self.api('/api/exams', dict(action=name, exam_id=ref[0], task_id=ref[1],
+                            date=day, today=day, all_subjects=True))['state']
+
+        a = (self.eid, self.tid)
+        old = (create('Old', deadline='2026-12-01'), self.tid)
+        b = (create('Software', 'info'), parser_task)
+        c = (create('Second exam'), self.tid)
+        for pair in (a, old, b, c):
+            action(pair, 'select')
+            state = action(pair, 'wall-add')
+        state.pop('wall_order')  # original per-exam-only JSON backup
+        restored = server.validate_backup(state)
+        self.assertEqual(server.wall_order(restored, day), [a, old, b, c])
+        state = action(b, 'wall-up')
+        self.assertEqual(server.wall_order(state, day), [b, old, a, c])
+        state = action(a, 'wall-add')
+        self.assertEqual(server.wall_order(state, day), [b, old, a, c])
+        state = action(a, 'wall-mark')
+        self.assertEqual([e['items'][0]['done'] for e in state['exams']], [True, False, False, False])
+        state = action(a, 'wall-retry')
+        self.assertEqual([len(e['items'][0]['attempts']) for e in state['exams']], [1, 0, 0, 0])
+        state = action(c, 'wall-remove')
+        self.assertEqual(server.wall_order(server.validate_backup(state), day), [b, old, a])
+        self.assertEqual(len(state['tasks']), 2)
+        state['wall_order'][day].append(list(a))
+        with self.assertRaises(server.ClientError):
+            server.validate_backup(state)
+        state = action(a, 'remove')
+        self.assertEqual(server.wall_order(server.validate_backup(state), day), [b, old])

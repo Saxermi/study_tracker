@@ -976,25 +976,84 @@ def change_wall(state, exam, body):
     day = due(body.get("date"))
     if not day:
         err("Datum für Tageszettel fehlt.")
-    days = wall["days"]
-    ids = [i for i in days.get(day, []) if i in rows]
+    # Membership stays in each exam's original note. The shared order is a
+    # permutation of (exam, main task) references, never a second task list.
+    order = wall_order(state, day)
+    ref = (exam["id"], key)
     if action == "wall-add":
-        if key not in ids:
-            ids.append(key)
+        if ref not in order:
+            order.append(ref)
     elif action == "wall-remove":
-        ids = [i for i in ids if i != key]
-    elif action in ("wall-up", "wall-down") and key in ids:
-        start = ids.index(key)
-        end = start + (1 if action == "wall-down" else -1)
-        if 0 <= end < len(ids):
-            ids[start], ids[end] = ids[end], ids[start]
+        if ref in order:
+            order.remove(ref)
+    elif action in ("wall-up", "wall-down") and ref in order:
+        direction = 1 if action == "wall-down" else -1
+        # Legacy clients move inside a single exam. A filtered view swaps
+        # only the visible neighbours, leaving hidden notes in their slots.
+        local_day = due(body.get("today"))
+        visible = {e["id"] for e in state["exams"] if local_day and e["deadline"] >= local_day}
+        if body.get("all_subjects") is not True:
+            visible = {exam["id"]}
+        indices = [i for i, pair in enumerate(order) if pair[0] in visible]
+        start = order.index(ref)
+        if start not in indices:
+            err("Prüfung nicht aktiv.")
+        target = indices.index(start) + direction
+        if 0 <= target < len(indices):
+            end = indices[target]
+            order[start], order[end] = order[end], order[start]
     else:
         err("Ungültige Zettelaktion.")
-    if ids:
-        days[day] = ids
+    if order:
+        state.setdefault("wall_order", {})[day] = [list(pair) for pair in order]
     else:
-        days.pop(day, None)
+        state.get("wall_order", {}).pop(day, None)
+    # Only the source and (on a swap) its neighbour can change local order.
+    local = {}
+    for eid, tid in order:
+        local.setdefault(eid, []).append(tid)
+    for e in state["exams"]:
+        if e["id"] in local:
+            e["wall"]["days"][day] = local[e["id"]]
+        elif e is exam:
+            wall["days"].pop(day, None)
     return {}
+
+
+def wall_order(state, day):
+    """Read existing single-exam notes in stable creation order on first use."""
+    refs = {(e["id"], tid): None for e in state["exams"]
+            for tid in e.get("wall", {}).get("days", {}).get(day, [])}
+    saved = state.get("wall_order", {}).get(day, [])
+    ordered = dict.fromkeys(tuple(pair) for pair in saved if tuple(pair) in refs)
+    ordered.update(refs)
+    return list(ordered)
+
+
+def clean_wall_order(state):
+    for day in list(state.get("wall_order", {})):
+        ordered = wall_order(state, day)
+        if ordered:
+            state["wall_order"][day] = [list(pair) for pair in ordered]
+        else:
+            del state["wall_order"][day]
+
+
+def restore_wall_order(state, raw):
+    if not isinstance(raw, dict):
+        err("Ungültige Reihenfolge.")
+    valid = {(day, e["id"], tid) for e in state["exams"]
+             for day, ids in e.get("wall", {}).get("days", {}).items() for tid in ids}
+    for day, pairs in raw.items():
+        if not due(day) or not isinstance(pairs, list):
+            err("Ungültiger Tageszettel.")
+        seen = set()
+        for pair in pairs:
+            if (not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(i, str) for i in pair)
+                    or (day, *pair) not in valid or tuple(pair) in seen):
+                err("Ungültiger Verweis auf dem Tageszettel.")
+            seen.add(tuple(pair))
+    return raw
 
 
 def restore_exams(s, rows):
@@ -1078,6 +1137,7 @@ def change_exam(s, body):
             active = wall_rows(s, exam)
             for ids in exam["wall"]["days"].values():
                 ids[:] = [key for key in ids if key in active]
+            clean_wall_order(s)
     elif action == "retry":
         item["done"] = False
     elif action == "attempt":
@@ -1297,6 +1357,7 @@ def mutate(user_id, method, path, body):
                     exam["wall"]["groups"].pop(row["id"], None)
                     for ids in exam["wall"]["days"].values():
                         ids[:] = [key for key in ids if key != row["id"]]
+            clean_wall_order(s)
             for plan in s["productivity"]["daily_plans"].values():
                 plan["priority_ids"] = [i for i in plan["priority_ids"] if i != row["id"]]
             for weekplan in s["productivity"]["weekly_plans"].values():
@@ -1503,6 +1564,8 @@ def validate_backup(v):
                                      "added": number(line.get("added", 0), "Importanzahl", 0, 10000),
                                      "skipped": number(line.get("skipped", 0), "Duplikate", 0, 10000)})
     s["exams"] = restore_exams(s, v.get("exams", []))
+    if "wall_order" in v:
+        s["wall_order"] = restore_wall_order(s, v["wall_order"])
     s["productivity"] = validate_productivity(v.get("productivity"), s)
     return s
 
