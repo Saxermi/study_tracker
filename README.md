@@ -338,3 +338,15 @@ Use **Log attempt** to save an optional assessment with the existing copy/paste 
 **My time** edits the shared daily capacity and weekly subject budget. Pick a day to choose the week. Save each field separately and clear it to remove a limit. No sessions are scheduled. Exams stay visible through their local deadline, then appear in **Archive**. Edit the date there to bring one back.
 
 Optional browser regression check with Python Playwright and Chromium installed: run `python tests/browser_exams.py`. The test starts a separate local instance with temporary profile and backup folders.
+
+### Study wall (Lernwand)
+
+Open **Exam prep → Study wall** after selecting exercises for an exam. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
+
+- The wall groups linked parts under their main exercise. A sheet header such as “Blatt 3” with explicitly numbered “Aufgabe 1” and “Aufgabe 2” children is a container. Free-standing titles are not automatically linked as parts. Use the regular parent field for parts a/b/c.
+- Explicit labels at the start of an exercise tag or title, such as “Blatt 3”, “Week 5” or “Exercise sheet 7”, supply the grouping. No planner, deadline or activity dates are used. **Assign weeks** lets you set any short label, save an empty label for **Unassigned**, or return to the source label. Overrides apply only to this exam.
+- Pick **Today** or **Tomorrow** at any time. Use + on any sheet, then the arrows or minus on the daily note. Each date holds ordered references. You can bring over individual open rows from the preceding day. **Surprise me** suggests one open exercise outside the note. Only pressing + adds it.
+- Tap an exercise title or press Enter/Space to record an unrated exam attempt for each still-open selected member of that row. This leaves the board, session history and previous ratings alone. A check reopens the row for practice. The ink stays because prior attempts still exist. Individual parts and detailed assessments remain available in the exercise list.
+- Full JSON backups preserve the day references, manual grouping and existing exam attempt history. Older profiles require no conversion. The wall is derived at display time. No second completion history is stored.
+
+The handwritten typeface is Kalam Latin 400 from @fontsource/kalam 6.0.0, served locally under the [SIL Open Font License](static/Kalam-OFL.txt).

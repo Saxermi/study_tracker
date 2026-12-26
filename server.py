@@ -871,6 +871,132 @@ def exam_fields(s, data):
             "subject_id": sid, "deadline": deadline}
 
 
+# A wall is a view of the selected exam items. Only notes and manual labels
+# are persisted. Neither board status nor calendar dates determine practice.
+SOURCE_LABEL = re.compile(
+    r"(?i)^(?:übungsblatt|blatt|(?:exercise\s+)?sheet|woche|week)\s*[:#-]?\s*\d{1,3}\b")
+EXERCISE_TITLE = re.compile(r"(?i)^(?:aufgabe|exercise|problem)\s*\d+\b")
+
+
+def wall_rows(state, exam, tasks=None, tags=None):
+    if tasks is None:
+        tasks = {t["id"]: t for t in state["tasks"]}
+    if tags is None:
+        tags = {t["id"]: t["name"] for t in state["tags"]}
+    rows, containers = {}, set()
+    for item in exam["items"]:
+        if not item["selected"]:
+            continue
+        taskrow = tasks[item["task_id"]]
+        parent = tasks.get(taskrow.get("parent_id"))
+        # Imports allow one level. A sheet containing explicitly numbered
+        # exercises is a container, whereas parts a/b/c belong to their parent.
+        is_sheet = parent and SOURCE_LABEL.fullmatch(parent["title"]) and EXERCISE_TITLE.match(taskrow["title"])
+        if is_sheet:
+            containers.add(parent["id"])
+        main = taskrow if not parent or is_sheet else parent
+        key = main["id"]
+        if key not in rows:
+            sources = [tags.get(tag, "") for tag in main["tags"]]
+            sources += [main["title"]]
+            if is_sheet:
+                sources.append(parent["title"])
+            label = next((m.group() for text in sources if (m := SOURCE_LABEL.match(text))), "")
+            rows[key] = {"id": key, "source": label, "members": []}
+        rows[key]["members"].append(item["task_id"])
+    # A selected sheet header is not a third exercise on a two-exercise sheet.
+    for key in containers:
+        if key in rows and rows[key]["members"] == [key]:
+            del rows[key]
+    return rows
+
+
+def wall_view(state):
+    # Derived references belong only in the response, never in backups.
+    if not state.get("exams"):
+        return state
+    tasks = {t["id"]: t for t in state["tasks"]}
+    tags = {t["id"]: t["name"] for t in state["tags"]}
+    return {**state, "exams": [
+        {**exam, "wall_rows": list(wall_rows(state, exam, tasks, tags).values())}
+        for exam in state["exams"]]}
+
+
+def validate_wall(raw, valid_ids):
+    if not isinstance(raw, dict):
+        err("Ungültige Lernwand.")
+    groups, days = raw.get("groups", {}), raw.get("days", {})
+    if not isinstance(groups, dict) or not isinstance(days, dict):
+        err("Ungültige Lernwand.")
+    clean = {}
+    for key, name in groups.items():
+        if key not in valid_ids:
+            err("Unbekannte Aufgabe auf der Lernwand.")
+        clean[key] = txt(name, "Blatt / Woche", 48)
+    for day, ids in days.items():
+        if (not day or due(day) != day or not isinstance(ids, list) or len(ids) > 5000
+                or any(not isinstance(i, str) or i not in valid_ids for i in ids)
+                or len(set(ids)) != len(ids)):
+            err("Ungültiger Tageszettel.")
+    return {"groups": clean, "days": days}
+
+
+def record_exam_attempt(item, body):
+    if item["done"] or len(item["attempts"]) >= 1000:
+        err("Kein offener Versuch.")
+    attempt = {"at": iso(), "self": validate_exercise_review(body.get("self")),
+               "gpt": validate_exercise_review(body.get("gpt"))}
+    item["attempts"].append(attempt)
+    item["done"] = True
+    return attempt
+
+
+def change_wall(state, exam, body):
+    rows = wall_rows(state, exam)
+    action = body["action"]
+    key = txt(body.get("task_id"), "Aufgabe", 80, True)
+    if key not in rows:
+        err("Wähle zuerst eine Aufgabe für die Prüfung.")
+    if action in ("wall-mark", "wall-retry"):
+        members = set(rows[key]["members"])
+        items = [i for i in exam["items"] if i["task_id"] in members]
+        for item in items:
+            if action == "wall-mark" and not item["done"]:
+                record_exam_attempt(item, {})
+            elif action == "wall-retry":
+                item["done"] = False
+        return {}
+    wall = exam.setdefault("wall", {"groups": {}, "days": {}})
+    if action == "wall-group":
+        if body.get("label") is None:
+            wall["groups"].pop(key, None)
+        else:
+            wall["groups"][key] = txt(body["label"], "Blatt / Woche", 48)
+        return {}
+    day = due(body.get("date"))
+    if not day:
+        err("Datum für Tageszettel fehlt.")
+    days = wall["days"]
+    ids = [i for i in days.get(day, []) if i in rows]
+    if action == "wall-add":
+        if key not in ids:
+            ids.append(key)
+    elif action == "wall-remove":
+        ids = [i for i in ids if i != key]
+    elif action in ("wall-up", "wall-down") and key in ids:
+        start = ids.index(key)
+        end = start + (1 if action == "wall-down" else -1)
+        if 0 <= end < len(ids):
+            ids[start], ids[end] = ids[end], ids[start]
+    else:
+        err("Ungültige Zettelaktion.")
+    if ids:
+        days[day] = ids
+    else:
+        days.pop(day, None)
+    return {}
+
+
 def restore_exams(s, rows):
     if not isinstance(rows, list) or len(rows) > 500:
         err("Ungültige Prüfungsliste.")
@@ -902,6 +1028,8 @@ def restore_exams(s, rows):
                                 "gpt": validate_exercise_review(a.get("gpt"))})
             exam["items"].append({**{k: item[k] for k in ("selected", "done")},
                                   "task_id": tid, "attempts": history})
+        if "wall" in raw:
+            exam["wall"] = validate_wall(raw["wall"], valid_ids)
         exams.append(exam)
     return exams
 
@@ -921,6 +1049,8 @@ def change_exam(s, body):
     if action == "edit":
         exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline")}))
         return {}
+    if isinstance(action, str) and action.startswith("wall-"):
+        return change_wall(s, exam, body)
     if action == "budget":
         week = due(body.get("week_start"))
         plans = s["productivity"]["weekly_plans"]
@@ -944,16 +1074,14 @@ def change_exam(s, body):
         err("Aufgabe nicht ausgewählt.")
     elif action == "remove":
         item["selected"] = False
+        if "wall" in exam:
+            active = wall_rows(s, exam)
+            for ids in exam["wall"]["days"].values():
+                ids[:] = [key for key in ids if key in active]
     elif action == "retry":
         item["done"] = False
     elif action == "attempt":
-        if item["done"] or len(item["attempts"]) >= 1000:
-            err("Kein offener Versuch.")
-        attempt = {"at": iso(), "self": validate_exercise_review(body.get("self")),
-                   "gpt": validate_exercise_review(body.get("gpt"))}
-        item["attempts"].append(attempt)
-        item["done"] = True
-        return {"attempt": attempt}
+        return {"attempt": record_exam_attempt(item, body)}
     else:
         err("Ungültige Prüfungsaktion.")
     return {}
@@ -1165,6 +1293,10 @@ def mutate(user_id, method, path, body):
             s["tasks"] = [t for t in s["tasks"] if t["id"] != row["id"]]
             for exam in s["exams"]:
                 exam["items"] = [i for i in exam["items"] if i["task_id"] != row["id"]]
+                if "wall" in exam:
+                    exam["wall"]["groups"].pop(row["id"], None)
+                    for ids in exam["wall"]["days"].values():
+                        ids[:] = [key for key in ids if key != row["id"]]
             for plan in s["productivity"]["daily_plans"].values():
                 plan["priority_ids"] = [i for i in plan["priority_ids"] if i != row["id"]]
             for weekplan in s["productivity"]["weekly_plans"].values():
@@ -1529,7 +1661,7 @@ class Handler(BaseHTTPRequestHandler):
             if route.path == "/api/state":
                 u = self.get_user(True)
                 state, revision = profile_snapshot(u["id"])
-                return self.json_response(200, {"state": state, "user": public_user(u), "server_time": iso(), "revision": revision})
+                return self.json_response(200, {"state": wall_view(state), "user": public_user(u), "server_time": iso(), "revision": revision})
             if route.path == "/api/profile/revision":
                 u = self.get_user(True)
                 return self.json_response(200, {"revision": profile_revision(u["id"])})
@@ -1555,9 +1687,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
-                mime = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
+                mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:
                 err("Nicht gefunden.", 404)
             return self.raw_response(200, path.read_bytes(), mime)
@@ -1616,6 +1748,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = mutate(user["id"], method, path, body)
                 if isinstance(result, dict) and "state" in result:
                     result["revision"] = profile_revision(user["id"])
+                    result["state"] = wall_view(result["state"])
             return self.json_response(200, result)
         except ClientError as e:
             self.json_response(e.status, {"error": e.message})
