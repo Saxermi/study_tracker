@@ -39,7 +39,9 @@ const api = async (path, method='GET', body=null, signal=null) => {
 };
 let toastTimeout;
 function toast(message, error=false){const el=$('#toast');el.textContent=message;el.classList.toggle('error',error);el.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('show'),4000)}
-async function mutate(path,method='POST',body={}){const owner=accountEpoch;profileEpoch++;pendingMutations++;try{const result=await api(path,method,body);if(owner!==accountEpoch)return null;if(result.state){state=result.state;profileRevision=result.revision??profileRevision;renderAll()}return result}catch(e){toast(e.message,true);return null}finally{pendingMutations--;profileEpoch++}}
+async function mutate(path,method='POST',body={}){const owner=accountEpoch;profileEpoch++;pendingMutations++;try{
+ if(path==='/api/timer/start'||(path==='/api/sessions'&&method==='POST'))body={...body,exam_time:!!globalThis.ExamSpace?.active};
+ const result=await api(path,method,body);if(owner!==accountEpoch)return null;if(result.state){state=result.state;profileRevision=result.revision??profileRevision;renderAll()}return result}catch(e){toast(e.message,true);return null}finally{pendingMutations--;profileEpoch++}}
 async function refresh(){const r=await api('/api/state');state=r.state;user=r.user;profileRevision=r.revision??null;renderAll()}
 function buildRenderIndex(){
  const byTask=new Map(),children=new Map(),seconds=new Map(),bySubject=new Map(),byTag=new Map();
@@ -50,7 +52,7 @@ function buildRenderIndex(){
  return {byTask,children,seconds,bySubject,byTag};
 }
 function subject(id){return renderIndex?.bySubject.get(id) ?? state?.subjects.find(s=>s.id===id)}
-function taskById(id){return renderIndex?.byTask.get(id) ?? state?.tasks.find(t=>t.id===id)}
+function taskById(id){return renderIndex?.byTask.get(id) ?? state?.tasks.find(t=>t.id===id) ?? state?.exam_tasks?.find(t=>t.id===id)}
 function tagById(id){return renderIndex?.byTag.get(id) ?? state?.tags.find(t=>t.id===id)}
 function activeSubjects(){return state.subjects.filter(s=>!s.archived)}
 function secondsByTask(id){return renderIndex?.seconds.get(id) ?? state.sessions.filter(s=>s.task_id===id).reduce((n,s)=>n+s.duration_seconds,0)}
@@ -65,7 +67,7 @@ function dateCutoff(days){if(days==='today')return new Date(new Date().setHours(
 function recentSessions(days){const cutoff=dateCutoff(days);return state.sessions.filter(s=>new Date(s.started_at)>=cutoff)}
 function sessionsInWindow(from,includeActive=true,end=Date.now()){
  const rows=StudyTime.completedInWindow(state.sessions,from,end);
- if(includeActive&&state.active_timer){const live=StudyTime.clipSession({...state.active_timer,live:true},from,end);if(live)rows.push(live)}
+ if(includeActive&&state.active_timer&&(!globalThis.ExamSpace||globalThis.ExamSpace.matches(state.active_timer))){const live=StudyTime.clipSession({...state.active_timer,live:true},from,end);if(live)rows.push(live)}
  return rows;
 }
 function todaySessions(includeActive=true){
@@ -84,6 +86,7 @@ function showPage(page){if(!['overview','today','week','exams','done','board','i
 function renderVisiblePage(){
  if(!state)return;
  if(document.hidden){renderPending=true;return}
+ if(globalThis.ExamSpace?.render()){window.renderProductivity?.();syncClock();return}
  if(currentPage==='overview'){renderTimer();renderOverview()}
  else if(currentPage==='today')renderToday();
  else if(currentPage==='board')renderBoard();
@@ -101,6 +104,7 @@ function renderVisiblePage(){
 }
 function renderAll(){
  if(!state)return;
+ globalThis.ExamSpace?.prepare();
  if(indexedState!==state){renderIndex=null;indexedState=null}
  if(document.hidden){renderPending=true;syncClock();return}
  if(indexedState!==state){renderIndex=buildRenderIndex();indexedState=state}
@@ -113,8 +117,8 @@ function renderSide(){const open=state.tasks.filter(t=>t.status!=='done').length
 function setSelect(id,options,all=false){const select=$(id),prev=select.value;select.innerHTML=(all?'<option value="all">Alle Fächer</option>':'')+options.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');if([...select.options].some(o=>o.value===prev))select.value=prev}
 function renderSelects(){setSelect('#timer-subject',activeSubjects());setSelect('#archive-subject',state.subjects,true);renderCategorySelect();setSelect('#task-filter-subject',state.subjects,true);setSelect('#insights-subject',state.subjects,true);setSelect('#history-subject',state.subjects,true);renderTimerTasks()}
 function renderCategorySelect(){const el=$('#timer-category');if(!el)return;const old=el.value;el.innerHTML='<option value="">Automatisch (Aufgaben-Tag)</option><option value="__none__">Ohne Kategorie</option>'+state.tags.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');if([...el.options].some(o=>o.value===old))el.value=old}
-function renderTimerTasks(){const chosen=$('#timer-subject').value,select=$('#timer-task'),prev=select.value;const tasks=state.tasks.filter(t=>t.subject_id===chosen&&t.status!=='done');select.innerHTML='<option value="">Ohne Aufgabe</option>'+tasks.map(t=>`<option value="${escapeHtml(t.id)}">${t.parent_id?'↳ ':''}${escapeHtml(t.title)}</option>`).join('');if(tasks.some(t=>t.id===prev))select.value=prev}
-function renderTimer(){const a=state.active_timer;const mode=a?.mode;$('#focus-heading').innerHTML=!a?'Bereit für deine<br><em>nächste Session?</em>':mode==='break'?'Gönn dir eine<br><em>bewusste Pause.</em>':mode==='paused'?'Kurz unterbrochen.<br><em>Weiter, wenn du willst.</em>':'Du bist im Fokus.<br><em>Bleib dran!</em>';$('#timer-inputs').hidden=!!a;$('#timer-active-label').hidden=!a;if(a){const sub=subject(a.subject_id),task=a.task_id?taskById(a.task_id):null;$('#timer-active-label').textContent=`${sub?.name||'Unbekannt'} · ${task?.title||a.title||'Freie Lerneinheit'} · ${mode==='break'?'Pause läuft':mode==='paused'?'Unterbrochen':'Fokus läuft'}`}
+function renderTimerTasks(){const chosen=$('#timer-subject').value,select=$('#timer-task'),prev=select.value;const tasks=globalThis.ExamSpace?.active?[]:state.tasks.filter(t=>t.subject_id===chosen&&t.status!=='done');select.innerHTML='<option value="">Ohne Aufgabe</option>'+tasks.map(t=>`<option value="${escapeHtml(t.id)}">${t.parent_id?'↳ ':''}${escapeHtml(t.title)}</option>`).join('');if(tasks.some(t=>t.id===prev))select.value=prev}
+function renderTimer(){const a=state.active_timer;const mode=a?.mode;$('#focus-heading').innerHTML=!a?'Bereit für deine<br><em>nächste Session?</em>':mode==='break'?'Gönn dir eine<br><em>bewusste Pause.</em>':mode==='paused'?'Kurz unterbrochen.<br><em>Weiter, wenn du willst.</em>':'Du bist im Fokus.<br><em>Bleib dran!</em>';$('#timer-inputs').hidden=!!a;$('#timer-active-label').hidden=!a;if(a){const sub=subject(a.subject_id),task=a.task_id?taskById(a.task_id):null;$('#timer-active-label').textContent=`${a.exam_time?(StudyI18n.language==='en'?'Exam':'Prüfung'):'Semester'} · ${sub?.name||'Unbekannt'} · ${task?.title||a.title||'Freie Lerneinheit'} · ${mode==='break'?'Pause läuft':mode==='paused'?'Unterbrochen':'Fokus läuft'}`}
  for(const id of ['start','break','break-end','pause','resume','stop','discard'])$('#timer-'+id).hidden = (id==='start'?!!a:id==='break'?!a||mode!=='focus':id==='break-end'?!a||mode!=='break':id==='pause'?!a||mode!=='focus':id==='resume'?!a||mode!=='paused':!a);
  updateClock()}
 function timerTime(mode){const t=state?.active_timer;if(!t)return 0;let seconds=Number(t[mode==='focus'?'focus_seconds':'break_seconds'])||0;if(t.mode===mode&&t.mode_since){seconds+=Math.max(0,Math.floor((Date.now()-new Date(t.mode_since).getTime())/1000))}return seconds}
@@ -138,6 +142,10 @@ function refreshVisibleTime(force=false){
  const day=dateKey(new Date(now));
  if(day!==lastCalendarDay){renderAll();return}
  const moving=movingTimer();
+ if(globalThis.ExamSpace?.active&&['today','week','overview','insights','done','board'].includes(currentPage)){
+   if(moving||force)globalThis.ExamSpace.refreshTime();
+   return;
+ }
  // Only inexpensive time-sensitive work on idle ticks; full lists are not
  // rebuilt unless their contents actually become stale.
  if(currentPage==='overview'&&(moving||force)){
@@ -151,7 +159,7 @@ function refreshVisibleTime(force=false){
   else if(moving||force)renderTodayTotals();
  }
  if(['today','week','done'].includes(currentPage)&&(moving||force))window.renderSubjectStudyTime?.();
- if(currentPage==='insights'&&(moving||force))renderTiming();
+ if(currentPage==='insights'&&(moving||force)){renderTiming();globalThis.ExamSpace?.refreshTime()}
  if(currentPage==='today'||currentPage==='week')window.renderLectureAttendance?.(force);
 }
 async function timerAction(action,taskId=null){if(action==='discard'&&!confirm('Timer ohne Speichern verwerfen?'))return;let payload={};if(action==='start') {if(taskId){payload.task_id=taskId}else{payload={subject_id:$('#timer-subject').value,task_id:$('#timer-task').value||null,title:$('#timer-title').value}}payload.category_tag_id=$('#timer-category').value==='__none__'?null:($('#timer-category').value||(taskId?taskById(taskId)?.tags?.[0]:($('#timer-task').value?taskById($('#timer-task').value)?.tags?.[0]:null))||null);}const result=await mutate('/api/timer/'+action,'POST',payload);if(result){const messages={start:'Fokuszeit gestartet.',pause:'Timer unterbrochen.',resume:'Fokuszeit fortgesetzt.','break-start':'Pause gestartet.','break-end':'Pause beendet. Zurück zum Lernen!',stop:'Session gespeichert – inklusive deiner Pausen.',discard:'Timer verworfen.'};toast(messages[action]);if(action==='stop'||action==='discard')$('#timer-title').value='';if(action==='start'){if(state.settings.focus_mode_enabled!==false&&typeof window.openProductivityFocus==='function')window.openProductivityFocus();else showPage('overview')}if(!state.active_timer&&typeof window.closeProductivityFocus==='function')window.closeProductivityFocus()}}
@@ -167,7 +175,7 @@ function renderOverview(){renderWeekTotals();$('#kpi-today').textContent=fmt(tot
 function renderActivity(){const n=$('#overview-range').value;const sessions=state.sessions;let bars=[];let label='';if(n==='today'){label='Heute · nach tatsächlicher Fokuszeit';
    const now=Date.now(),start=new Date(now);start.setHours(0,0,0,0);
    const completed=StudyTime.completedCandidates(state.sessions,start.getTime(),now);
-   const model=StudyTime.accumulate([...completed,...(state.active_timer?[state.active_timer]:[])],'today',now);
+   const model=StudyTime.accumulate([...completed,...(state.active_timer&&(!globalThis.ExamSpace||globalThis.ExamSpace.matches(state.active_timer))?[state.active_timer]:[])],'today',now);
    bars=model.values.map((secs,h)=>({label:`${pad(h)}h`,secs}));
  }
  else if(n==='365') {label='Letzte 12 Monate';for(let i=11;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;bars.push({label:d.toLocaleDateString(StudyI18n.locale(),{month:'short'}),secs:sessions.filter(s=>isoDate(s.started_at).startsWith(k)).reduce((a,s)=>a+s.duration_seconds,0)})}}
@@ -247,7 +255,7 @@ function renderTiming(){
  const view=$('#timing-view').value,subjectId=$('#insights-subject').value;
  const sessions=state.sessions.filter(s=>subjectId==='all'||s.subject_id===subjectId);
  const active=state.active_timer;
- if(active&&(subjectId==='all'||active.subject_id===subjectId))sessions.push(active);
+ if(active&&(!globalThis.ExamSpace||globalThis.ExamSpace.matches(active))&&(subjectId==='all'||active.subject_id===subjectId))sessions.push(active);
  const model=StudyTime.accumulate(sessions,view,Date.now());
  const english=StudyI18n.language==='en';
  const raw=view==='week-average'?model.values:model.totals;
@@ -572,7 +580,7 @@ function markColor(color){modalColor=color;$$('[data-color]').forEach(el=>{const
 function openSubject(id=null){const s=id?subject(id):null;editId=id;modalColor=s?.color||COLORS[state.subjects.length%COLORS.length];modalOpen('subject',s?'Fach bearbeiten':'Neues Fach','MEIN LERNBEREICH',`<form id="subject-form" class="modal-form"><label>Fachname<input id="f-sub-name" value="${escapeHtml(s?.name||'')}" required maxlength="60" placeholder="z. B. Elektrotechnik"></label><label>Semester<select id="f-sub-semester">${semesterOptions(s?.semester_id||null)}</select></label><label>Wochenziel (Stunden) · optional<input id="f-sub-goal" type="number" value="${s?.weekly_goal_minutes==null?'':s.weekly_goal_minutes/60}" min="0" max="168" step="0.5" placeholder="Kein Ziel"></label><div><label>Fachfarbe</label><div class="color-picker-row"><div class="modal-color-list" id="color-options">${COLORS.map(c=>`<button type="button" class="color-chip" data-color="${c}" aria-label="Farbe ${c}" title="${c}" style="background-color:${c}"></button>`).join('')}</div><label class="custom-color-label">Eigene Farbe <input type="color" id="f-custom-color" value="${modalColor}"></label></div></div>${s?`<label class="checkbox-row"><input id="f-sub-archive" type="checkbox" ${s.archived?'checked':''}> Fach archivieren</label>`:''}<div class="modal-actions"><span class="spacer"></span><button type="button" class="btn outline" data-modal-cancel>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></div></form>`);markColor(modalColor)}
 
 function openSession(id=null){const s=id?state.sessions.find(x=>x.id===id):null;editId=id;modalTags=new Set(s?.tags||[]);const start=s?new Date(s.started_at):new Date(),date=dateKey(start),time=`${pad(start.getHours())}:${pad(start.getMinutes())}`;modalOpen('session',s?'Lerneinheit bearbeiten':'Zeit nachtragen','DEIN LERNJOURNAL',`<form id="session-form" class="modal-form"><div class="form-grid"><label>Fach<select id="f-s-subject">${subjectOptions(s?.subject_id||activeSubjects()[0]?.id)}</select></label><label>Aufgabe (optional)<select id="f-s-task"></select></label><label class="form-full">Titel<input id="f-s-title" value="${escapeHtml(s?.title||'')}" maxlength="180" placeholder="Was hast du gelernt?"></label><label>Datum<input id="f-s-date" type="date" required value="${date}"></label><label>Startzeit<input id="f-s-time" type="time" required value="${time}"></label><label>Fokus-Minuten<input id="f-s-minutes" type="number" required min="1" max="1440" value="${s?Math.round(s.duration_seconds/60):45}"></label><label>Kategorie<select id="f-s-category"><option value="">Ohne Kategorie</option>${state.tags.map(t=>`<option value="${escapeHtml(t.id)}" ${(s?(Object.prototype.hasOwnProperty.call(s,'category_tag_id')?s.category_tag_id:(s.tags||[])[0]):null)===t.id?'selected':''}>${escapeHtml(t.name)}</option>`).join('')}</select></label><div class="form-full"><label>Tags</label><div class="modal-tag-list" id="modal-tags">${modalTagHtml()}</div></div><label class="form-full">Notizen<textarea id="f-s-notes" maxlength="3000">${escapeHtml(s?.notes||'')}</textarea></label></div>${s?.break_seconds?`<div class="break-detail"><strong>${s.breaks?.length||0} Lernpause(n) · ${fmt(s.break_seconds)} gesamt</strong>${(s.breaks||[]).map((b,i)=>`<div><span>Pause ${i+1}</span><span>${new Date(b.started_at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})} – ${new Date(b.ended_at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}</span><b>${fmt(b.duration_seconds)}</b></div>`).join('')}<small>Beim Bearbeiten bleiben diese Pausen unverändert.</small></div>`:''}<div class="modal-actions">${s?'<button type="button" class="btn danger" id="delete-modal-session">Löschen</button>':''}<span class="spacer"></span><button type="button" class="btn outline" data-modal-cancel>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></div></form>`);populateSessionTasks(s?.task_id||null);$('#f-s-title').focus()}
-function populateSessionTasks(selected=null){const sid=$('#f-s-subject')?.value;if(!sid)return;$('#f-s-task').innerHTML='<option value="">Ohne Aufgabe</option>'+state.tasks.filter(t=>t.subject_id===sid).map(t=>`<option value="${t.id}">${escapeHtml(t.title)}</option>`).join('');if(selected)$('#f-s-task').value=selected}
+function populateSessionTasks(selected=null){const sid=$('#f-s-subject')?.value;if(!sid)return;$('#f-s-task').innerHTML='<option value="">Ohne Aufgabe</option>'+(globalThis.ExamSpace?.active?[]:state.tasks).filter(t=>t.subject_id===sid).map(t=>`<option value="${t.id}">${escapeHtml(t.title)}</option>`).join('');if(selected)$('#f-s-task').value=selected}
 async function saveExerciseReview(){
  if(reviewSaving)return false;
  const g=gptAssessmentFromDialog(),en=StudyI18n.language==='en';

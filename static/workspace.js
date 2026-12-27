@@ -1,0 +1,190 @@
+'use strict';
+// A view of the existing exam links and notes. No course task is moved or copied.
+window.ExamSpace=(()=>{
+  const tr=(de,en)=>StudyI18n.language==='en'?en:de;
+  const h=escapeHtml, toggle=$('#exam-mode');
+  let owner,active=false,mixed=false,period='all',snapshot,allSessions=[],rows=[];
+  const matches=s=>!!s.exam_time===active;
+  const key=()=> 'studytracker.exam-mode.'+user.id;
+  function prepare(){
+    if(owner!==accountEpoch){
+      owner=accountEpoch;active=mixed=false;period='all';
+      try{active=localStorage.getItem(key())==='1'}catch{}
+    }
+    if(snapshot!==state){
+      snapshot=state;
+      allSessions=state.sessions;
+      state.sessions=allSessions.filter(matches);
+    }
+    toggle.textContent=tr('Prüfungsmodus','Exam mode');
+    toggle.setAttribute('aria-checked',String(active));
+    document.documentElement.classList.toggle('exam-mode',active);
+  }
+  toggle.onclick=()=>{
+    active=!active;mixed=false;
+    try{localStorage.setItem(key(),active?'1':'0')}catch{}
+    state.sessions=allSessions.filter(matches);
+    indexedState=null;
+    renderAll();
+  };
+
+  function repeatGroups(e){
+    const groups=new Map(), links=new Map(e.items.map(i=>[i.task_id,i]));
+    for(const r of [...state.solved_rows,...e.wall_rows]){
+      const t=taskById(r.id);
+      if(t.subject_id!==e.subject_id || (t.exam_id&&t.exam_id!==e.id))continue;
+      const source=e.wall?.groups?.[r.id]??r.source;
+      if(!groups.has(source))groups.set(source,new Set());
+      for(const id of r.members){
+        if(taskById(id).status==='done'||links.get(id)?.attempts.length)groups.get(source).add(id);
+      }
+    }
+    return [...groups].filter(([,ids])=>ids.size);
+  }
+  function repeatIds(e,index){
+    return [...new Set(repeatGroups(e).flatMap(([,ids],i)=>index==='all'||i===Number(index)?[...ids]:[]))];
+  }
+  function intake(e){
+    const groups=repeatGroups(e);
+    return `<details class="exam-intake"><summary>${tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
+      <p>${tr('Nur für diese Prüfung. Verwende die gewohnte Aufgaben-JSON für','Only for this exam. Use the usual task JSON for')} ${h(subject(e.subject_id).name)}.</p>
+      <input type="file" accept=".json" id="exam-file" aria-label="${tr('Prüfungsaufgaben importieren','Import exam tasks')}">
+      ${groups.length?`<div><select id="repeat-source" aria-label="${tr('Gelöste Aufgaben','Solved tasks')}">
+      <option value="all">${tr('Alle gelösten Aufgaben','All solved tasks')}</option>
+      ${groups.map(([g],i)=>`<option value="${i}">${h(g||tr('Ohne Woche','Unassigned'))}</option>`).join('')}</select>
+      <button class="btn outline" data-exam="repeat-group">${tr('Erneut üben','Practice again')}</button></div>`:''}</details>`;
+  }
+  function collect(){
+    const today=dateKey(new Date()), result=[];
+    for(const exam of state.exams||[]){
+      if(exam.deadline<today)continue;
+      const context={exam,label:subject(exam.subject_id).name};
+      const onNote=exam.wall?.days?.[today]||[];
+      for(const row of StudyWall.rowsFor(exam,context).byId.values()){
+        row.today=onNote.includes(JSON.parse(row.id)[1]);
+        result.push(row);
+      }
+    }
+    return result;
+  }
+  function meter(label,n,total){
+    return `<div class="space-meter"><span>${h(label)}</span><strong>${n} / ${total}</strong>
+      <progress aria-label="${h(label)}" value="${n}" max="${total||1}"></progress></div>`;
+  }
+  function achievements(){
+    const main=rootTasks();
+    const exams=[...new Set(rows.map(r=>r.context.exam))];
+    return `<article class="panel space-report"><h2>${tr('Hauptaufgaben im Überblick','Main exercises at a glance')}</h2>
+      ${active?'':meter(tr('Semester abgeschlossen','Semester tasks completed'),main.filter(t=>t.status==='done').length,main.length)}
+      ${meter(tr('Für Prüfungen geübt','Practiced for exams'),rows.filter(r=>r.done).length,rows.length)}
+      ${exams.map(e=>{const list=rows.filter(r=>r.context.exam===e);return meter(e.title,list.filter(r=>r.done).length,list.length)}).join('')}</article>`;
+  }
+  function hours(){
+    const end=Date.now(),start=period==='week'?+weekStart(end):period==='today'?+dateCutoff('today'):0;
+    const data=mixed?allSessions:state.sessions;
+    const sessions=StudyTime.completedInWindow(data,start,end).slice();
+    const timer=state.active_timer;
+    if(timer&&(mixed||matches(timer))){
+      const live=StudyTime.clipSession({...timer,live:true},start,end);
+      if(live)sessions.push(live);
+    }
+    const totals=new Map();
+    for(const s of sessions)totals.set(s.subject_id,(totals.get(s.subject_id)||0)+s.duration_seconds);
+    const max=Math.max(1,...totals.values());
+    const hoursText=n=>(n/3600).toLocaleString(StudyI18n.locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' h';
+    return `<article class="space-hours panel"><div class="space-head"><h2>${tr('Fokuszeit pro Fach','Focus hours by subject')}</h2>
+      <select id="hours-period" aria-label="${tr('Zeitraum','Range')}">${[['all',tr('Gesamte Zeit','All time')],['week',tr('Diese Woche','This week')],['today',tr('Heute','Today')]].map(([v,l])=>`<option value="${v}" ${v===period?'selected':''}>${l}</option>`).join('')}</select></div>
+      <label><input id="hours-mixed" type="checkbox" ${mixed?'checked':''}> ${active?tr('Semesterzeiten einbeziehen','Include semester time'):tr('Prüfungszeiten einbeziehen','Include exam time')}</label>
+      ${state.subjects.filter(s=>totals.has(s.id)||!s.archived).map(s=>`<div class="space-meter" style="--tone:${h(s.color)}"><span>${h(s.name)}</span><strong data-seconds="${Math.round(totals.get(s.id)||0)}">${hoursText(totals.get(s.id)||0)}</strong><progress aria-label="${h(s.name)}" max="${max}" value="${totals.get(s.id)||0}"></progress></div>`).join('')}
+      <b>${tr('Gesamt','Total')} · ${hoursText(totalSeconds(sessions))}</b></article>`;
+  }
+  function card(r){
+    const e=r.context.exam;
+    return `<article class="space-task" style="--tone:${h(subject(e.subject_id).color)}">
+      <small>${h(e.title)} / ${h(r.group||tr('Ohne Woche','Unassigned'))}</small>
+      <strong>${h(r.title)}</strong>
+      ${r.practiced&&!r.done?`<small>↻ ${tr('Wieder offen','Open again')}</small>`:''}
+      <div><button data-space="${r.done?'retry':'mark'}" data-ref="${h(r.id)}">${r.done?tr('Wieder öffnen','Open again'):tr('Als geübt markieren','Mark practiced')}</button>
+      ${r.done?'':`<button data-space="${r.today?'remove':'add'}" data-ref="${h(r.id)}">${r.today?tr('Von heute entfernen','Remove from today'):tr('+ Heute','+ Today')}</button>`}
+      ${state.active_timer||r.done?'':`<button data-space="focus" data-ref="${h(r.id)}">${tr('Fokus starten','Start focus')}</button>`}</div></article>`;
+  }
+  function lane(title,list){
+    return `<section class="space-lane"><h3>${title} <small>${list.length}</small></h3>${list.map(card).join('')||'—'}</section>`;
+  }
+  function content(){
+    const today=dateKey(new Date());
+    const order=(state.wall_order?.[today]||[]).map(pair=>JSON.stringify(pair));
+    const daily=rows.filter(r=>r.today).sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+    const open=rows.filter(r=>!r.done),done=rows.filter(r=>r.done);
+    const note=lane(tr('Mein Tageszettel','My day note'),daily);
+    switch(currentPage){
+      case 'board':return `<div class="space-columns">${lane(tr('Offen','Open'),open.filter(r=>!r.today))}${lane(tr('Heute','Today'),daily.filter(r=>!r.done))}${lane(tr('Geübt','Practiced'),done)}</div>`;
+      case 'today':return note;
+      case 'week':return Array.from({length:7},(_,i)=>{
+        const d=weekStart();d.setDate(d.getDate()+i);
+        const day=dateKey(d),list=rows.filter(r=>r.context.exam.wall?.days?.[day]?.includes(JSON.parse(r.id)[1]));
+        return list.length?lane(formatDate(d),list):'';
+      }).join('')||tr('Noch keine Tageszettel diese Woche.','No notes this week yet.');
+      case 'done':return achievements()+lane(tr('Geübt','Practiced'),done);
+      case 'insights':return hours()+achievements();
+      default:return `<div class="space-columns summary">${note}${achievements()}</div>`;
+    }
+  }
+  function render(){
+    const page=$('#page-'+currentPage);
+    $$('.space-view').forEach(el=>el.remove());
+    rows=active||currentPage==='done'?collect():[];
+    if(active){
+      $('#board-side-count').textContent=rows.filter(r=>!r.done).length;
+      $('#today-side-count').textContent=rows.filter(r=>r.today&&!r.done).length;
+    }
+    const titles={overview:tr('Übersicht','Overview'),today:tr('Heute','Today'),week:tr('Woche','Week'),board:'Kanban',done:tr('Erfolge','Accomplishments'),insights:tr('Auswertungen','Insights')};
+    if(!titles[currentPage])return false;
+    const view=document.createElement('div');
+    view.className='space-view';view.dataset.noTranslate='';
+    if(!active){
+      if(['insights','done'].includes(currentPage)){
+        view.innerHTML=currentPage==='insights'?hours():achievements();
+        page.querySelector('.page-heading').after(view);
+      }
+      return false;
+    }
+    view.innerHTML=`<div class="space-head"><div><small>${tr('PRÜFUNGSVORBEREITUNG','EXAM PREP')}</small><h1>${titles[currentPage]}</h1></div>
+      <div><button class="btn outline" data-space="prep">${tr('Prüfungen','Exam prep')}</button>
+      <button class="btn primary" data-space="wall">${tr('Lernwand','Study wall')}</button></div></div>
+      ${content()}`;
+    page.prepend(view);
+    if(currentPage==='overview')renderTimer();
+    return true;
+  }
+  function refreshTime(){
+    const panel=$('.space-hours');
+    if(panel)panel.outerHTML=hours();
+  }
+  document.addEventListener('change',event=>{
+    if(event.target.id==='hours-period')period=event.target.value;
+    else if(event.target.id==='hours-mixed')mixed=event.target.checked;
+    else return;
+    refreshTime();
+    $('#'+event.target.id)?.focus({preventScroll:true});
+  });
+  document.addEventListener('click',async event=>{
+    const b=event.target.closest('[data-space]');
+    if(!b)return;
+    const action=b.dataset.space;
+    if(action==='prep'||action==='wall')return openPrep(action==='wall');
+    const [exam_id,task_id]=JSON.parse(b.dataset.ref);
+    if(action==='focus'){
+      const row=rows.find(r=>r.id===b.dataset.ref);
+      $('#timer-subject').value=row.context.exam.subject_id;
+      renderTimerTasks();
+      $('#timer-title').value=row.title.slice(0,180);
+      return timerAction('start');
+    }
+    b.disabled=true;
+    const day=dateKey(new Date());
+    await mutate('/api/exams','POST',{action:'wall-'+action,exam_id,task_id,date:day,today:day});
+    b.disabled=false;
+  });
+  return {get active(){return active},matches,prepare,render,refreshTime,intake,repeatIds};
+})();

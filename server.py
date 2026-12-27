@@ -714,7 +714,8 @@ def session_fields(state, body, existing=None):
         err("Kategorie nicht gefunden.")
     if primary and primary not in selected_tags:
         selected_tags.insert(0, primary)
-    return {"subject_id": sid, "task_id": task_id,
+    return {"exam_time": (existing or body).get("exam_time") is True,
+            "subject_id": sid, "task_id": task_id,
             "category_tag_id": primary,
             "title": txt(body.get("title", existing.get("title", "") if existing else ""), "Beschreibung", 180),
             "notes": txt(body.get("notes", existing.get("notes", "") if existing else ""), "Notizen", 3000),
@@ -758,18 +759,19 @@ def safe_batch_key(v):
     return txt(v, "Batch-ID", 100, True)
 
 
-def add_agent_tasks(state, payload):
+def add_agent_tasks(state, payload, exam=None):
     """Atomic, idempotent import; relationships reference stable external task IDs."""
     if not isinstance(payload, dict) or payload.get("format") != "studytracker.tasks.v1":
         err("Erwartet format: studytracker.tasks.v1.")
+    scope = exam["id"] if exam else None
     batch_id = safe_batch_key(payload.get("batch_id"))
     items = payload.get("tasks")
     if not isinstance(items, list) or not 1 <= len(items) <= 150:
         err("Eine Importdatei braucht 1 bis 150 Aufgaben.")
-    if any(i.get("batch_id") == batch_id for i in state["imports"]):
+    if any(i.get("batch_id") == batch_id and i.get("exam_id") == scope for i in state["imports"]):
         return {"added": 0, "skipped": len(items), "batch_id": batch_id, "already_imported": True}
     staged = copy.deepcopy(state)
-    known_external = {t.get("external_id"): t for t in staged["tasks"] if t.get("external_id")}
+    known_external = {t.get("external_id"): t for t in staged["tasks"] if t.get("external_id") and t.get("exam_id") == scope}
     added, skipped, links = 0, 0, []
     for item in items:
         if not isinstance(item, dict):
@@ -783,6 +785,10 @@ def add_agent_tasks(state, payload):
         requested_sid = item.get("subject_id")
         subject_name = txt(item.get("subject") or "", "Fach", 60)
         sem_name = txt(item.get("semester") or "", "Semester", 80)
+        if exam:
+            if requested_sid is not None and requested_sid != exam["subject_id"]:
+                err("Falsches Prüfungsfach.")
+            requested_sid = exam["subject_id"]
         if requested_sid is not None:
             requested_sid = txt(requested_sid, "Fach-ID", 80, True)
             sub = subject(staged, requested_sid)
@@ -834,6 +840,8 @@ def add_agent_tasks(state, payload):
                                    "tags": tag_ids})
         created = {"id": uid(), **row, "external_id": ext,
                    "created_at": iso(), "updated_at": iso(), "completed_at": None, "exercise_review": None, "exercise_review_gpt": None}
+        if exam:
+            created["exam_id"] = scope
         staged["tasks"].append(created)
         known_external[ext] = created
         parent_external = item.get("parent_external_id")
@@ -848,12 +856,18 @@ def add_agent_tasks(state, payload):
     # Resolve parent links in a separate pass, regardless of JSON task order.
     for child, kind, parent_key in links:
         parent = known_external.get(parent_key) if kind == "external" else task(staged, parent_key)
-        if not parent:
+        if not parent or parent.get("exam_id") != scope:
             err(f"Hauptaufgabe nicht gefunden: {parent_key}")
         child["parent_id"] = validate_parent(staged, parent["id"], child["id"], child["subject_id"])
     for parent_id in {child["parent_id"] for child, _, _ in links}:
         reconcile_parent(staged, parent_id)
-    staged["imports"].append({"batch_id": batch_id, "at": iso(), "added": added, "skipped": skipped})
+    if exam:
+        target = next(e for e in staged["exams"] if e["id"] == scope)
+        if len(target["items"]) + added > 5000:
+            err("Zu viele Prüfungsaufgaben.")
+        for row in staged["tasks"][len(state["tasks"]):]:
+            target["items"].append({"task_id": row["id"], "selected": True, "done": False, "attempts": []})
+    staged["imports"].append({**({"exam_id": scope} if scope else {}), "batch_id": batch_id, "at": iso(), "added": added, "skipped": skipped})
     state.clear()
     state.update(staged)
     return {"added": added, "skipped": skipped, "batch_id": batch_id, "already_imported": False}
@@ -917,7 +931,14 @@ def wall_view(state):
         return state
     tasks = {t["id"]: t for t in state["tasks"]}
     tags = {t["id"]: t["name"] for t in state["tags"]}
-    return {**state, "exams": [
+    # Use the same explicit sheet metadata for solved but not yet selected tasks.
+    solved = {"items": [{"task_id": t["id"], "selected": True}
+                        for t in tasks.values() if t["status"] == "done"]}
+    return {**state,
+        "solved_rows": list(wall_rows(state, solved, tasks, tags).values()),
+        "tasks": [t for t in tasks.values() if not t.get("exam_id")],
+        "exam_tasks": [t for t in tasks.values() if t.get("exam_id")],
+        "exams": [
         {**exam, "wall_rows": list(wall_rows(state, exam, tasks, tags).values())}
         for exam in state["exams"]]}
 
@@ -1134,6 +1155,27 @@ def change_exam(s, body):
     exam = next((e for e in s["exams"] if e["id"] == body.get("exam_id")), None)
     if not exam:
         err("Prüfung nicht gefunden.", 404)
+    if action == "import":
+        return add_agent_tasks(s, body.get("payload"), exam)
+    if action == "practice-again":
+        ids = body.get("task_ids")
+        if not isinstance(ids, list) or not 1 <= len(ids) <= 5000:
+            err("Ungültige Auswahl.")
+        tasks = {t["id"]: t for t in s["tasks"]}
+        links = {i["task_id"]: i for i in exam["items"]}
+        for tid in dict.fromkeys(txt(x, "ID", 80, True) for x in ids):
+            t, link = tasks.get(tid), links.get(tid)
+            if not t or t["subject_id"] != exam["subject_id"] or t.get("exam_id", exam["id"]) != exam["id"]:
+                err("Unpassende Aufgabe.")
+            if t["status"] != "done" and not (link and link["attempts"]):
+                err("Aufgabe noch nicht gelöst.")
+            if not link:
+                if len(exam["items"]) >= 5000:
+                    err("Zu viele Prüfungsaufgaben.")
+                link = {"task_id": tid, "attempts": []}
+                exam["items"].append(link)
+            link.update(selected=True, done=False)
+        return {}
     if action == "edit":
         exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline")}))
         return {}
@@ -1151,6 +1193,8 @@ def change_exam(s, body):
     t = task(s, body.get("task_id"))
     item = next((i for i in exam["items"] if i["task_id"] == t["id"]), None)
     if action == "select":
+        if t.get("exam_id", exam["id"]) != exam["id"]:
+            err("Falsche Prüfung.")
         if not item:
             if len(exam["items"]) >= 5000 or t["subject_id"] != exam["subject_id"]:
                 err("Unpassende Auswahl.")
@@ -1416,7 +1460,7 @@ def mutate(user_id, method, path, body):
             tracking_tags = list(t["tags"]) if t else valid_tags(s, body.get("tags", []))
             if chosen and chosen not in tracking_tags:
                 tracking_tags.insert(0, chosen)
-            s["active_timer"] = {"subject_id": sid, "task_id": tid, "title": t["title"] if t else txt(body.get("title", ""), "Beschreibung", 180),
+            s["active_timer"] = {"exam_time": body.get("exam_time") is True, "subject_id": sid, "task_id": tid, "title": t["title"] if t else txt(body.get("title", ""), "Beschreibung", 180),
                                  "tags": tracking_tags, "category_tag_id": chosen, "notes": "",
                                  "first_started_at": iso(), "mode_since": iso(), "mode": "focus",
                                  "focus_seconds": 0, "break_seconds": 0, "breaks": [],
@@ -1452,7 +1496,7 @@ def mutate(user_id, method, path, body):
                                   "started_at": begun.isoformat(timespec="seconds"), "ended_at": iso(),
                                   "duration_seconds": t["focus_seconds"], "break_seconds": t["break_seconds"], "breaks": t["breaks"],
                                   "focus_intervals": t.get("focus_intervals", []),
-                                  "source": "timer", "created_at": iso()})
+                                  "exam_time": t.get("exam_time", False), "source": "timer", "created_at": iso()})
             if finish_task:
                 row = task(s, t["task_id"])
                 update_task_status(s, row, "done")
@@ -1524,7 +1568,8 @@ def validate_backup(v):
             err("Doppelte Task-ID.")
         # Validate parent links in a second pass: the parent may occur later in JSON.
         fields = task_fields(s, {**tr, "parent_id": None})
-        s["tasks"].append({"id": tid, **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
+        scope = {"exam_id": txt(tr["exam_id"], "Prüfung", 80, True)} if tr.get("exam_id") else {}
+        s["tasks"].append({"id": tid, **scope, **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
                            "created_at": timestamp(tr.get("created_at", iso())).isoformat(timespec="seconds"),
                            "updated_at": timestamp(tr.get("updated_at", iso())).isoformat(timespec="seconds"),
                            "completed_at": timestamp(tr["completed_at"]).isoformat(timespec="seconds") if tr.get("completed_at") else None,
@@ -1588,11 +1633,18 @@ def validate_backup(v):
     if isinstance(imported, list):
         for line in imported[:5000]:
             if isinstance(line, dict):
-                s["imports"].append({"batch_id": txt(line.get("batch_id", ""), "Batch-ID", 100, True),
+                scope = {"exam_id": txt(line["exam_id"], "Prüfung", 80, True)} if line.get("exam_id") else {}
+                s["imports"].append({**scope, "batch_id": txt(line.get("batch_id", ""), "Batch-ID", 100, True),
                                      "at": timestamp(line.get("at", iso())).isoformat(timespec="seconds"),
                                      "added": number(line.get("added", 0), "Importanzahl", 0, 10000),
                                      "skipped": number(line.get("skipped", 0), "Duplikate", 0, 10000)})
     s["exams"] = restore_exams(s, v.get("exams", []))
+    scopes = {e["id"]: e["subject_id"] for e in s["exams"]}
+    for row in s["tasks"]:
+        if row.get("exam_id") and scopes.get(row["exam_id"]) != row["subject_id"]:
+            err("Ungültige Prüfungsaufgabe.")
+        if row.get("parent_id") and task(s, row["parent_id"]).get("exam_id") != row.get("exam_id"):
+            err("Ungültige Prüfungsgruppe.")
     if "wall_order" in v:
         s["wall_order"] = restore_wall_order(s, v["wall_order"])
     s["productivity"] = validate_productivity(v.get("productivity"), s)
@@ -1779,7 +1831,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:

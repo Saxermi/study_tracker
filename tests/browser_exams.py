@@ -102,10 +102,10 @@ def exercise(page, url):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (route, width)
         expect(page.locator(".exam-row")).to_have_count(1)
     # The original exercise is solved on the board and has a past exam
-    # attempt. A retry must stay highlighted and remain open after reload.
+    # attempt. A retry clears the ink and retains its history.
     page.click('[data-exam=wall]')
     expect(page.locator('.paper-sheet h2')).to_have_text("Ohne Woche")
-    expect(page.locator('.paper-sheet .marked [data-wall=mark]')).to_have_count(1)
+    expect(page.locator('.paper-sheet .reopened [data-wall=mark]')).to_have_count(1)
     page.click('[data-wall=progress]')
     expect(page.locator('.practice-meter.overall')).to_contain_text('1 davon wieder offen')
     page.click('[data-wall=progress]')
@@ -131,7 +131,10 @@ def exercise(page, url):
     page.wait_for_selector('.paper-sheet .marked [data-wall=retry]')
     expect(page.locator('.day-slip .marked')).to_have_count(1)
     save('.day-slip [data-wall=retry]')
-    expect(page.locator('.paper-sheet .marked [data-wall=mark]')).to_have_count(1)
+    expect(page.locator('.paper-sheet .reopened [data-wall=mark]')).to_have_count(1)
+    page.reload()
+    expect(page.locator('.day-slip .reopened')).to_have_count(1)
+    expect(page.locator('.marked')).to_have_count(0)
     save('.day-slip [data-wall=remove]')
     expect(page.locator('.day-slip li')).to_have_count(0)
     page.click('[data-exam=list]')
@@ -245,6 +248,71 @@ def exercise(page, url):
     expect(page.locator('.practice-meter.overall')).to_contain_text('1 geübt / 1 offen')
     nav('board')
     page.wait_for_selector(".task-card [data-task-start]:disabled")
+    # Workspaces share exam references, never course completion or time totals.
+    nav('exams')
+    page.click('[data-wall=progress]')
+    page.click('[data-exam=list]')
+    page.click('[data-exam=pick]')  # first active exam
+    exam_payload = dict(format='studytracker.tasks.v1', batch_id='demo',
+                        tasks=[dict(external_id='one', title='Exam only', subject_id='mathe', tags=['Week 2'])])
+    for _ in range(2):
+        page.click('.exam-intake summary')
+        with page.expect_response(lambda r: r.url.endswith('/api/exams')) as response:
+            page.set_input_files('#exam-file', dict(name='exam.json', mimeType='application/json',
+                                                    buffer=json.dumps(exam_payload).encode()))
+        assert response.value.ok
+        expect(page.locator('.exam-row').filter(has_text='Exam only')).to_have_count(1)
+    page.evaluate("""async () => {
+      for(const exam_time of [false,true]){
+        await api('/api/sessions','POST',{subject_id:'mathe',exam_time,
+          started_at:new Date(Date.now()-86400000).toISOString(),duration_seconds:exam_time?3600:7200});
+      }
+    }""")
+    page.reload()
+    nav('insights')
+    expect(page.locator('[data-seconds="7200"]')).to_have_count(1)
+    page.check('#hours-mixed')
+    expect(page.locator('[data-seconds="10800"]')).to_have_count(1)
+    for design, width in [('legacy', 1440), ('modern', 390), ('folio', 320)]:
+        nav('settings')
+        page.select_option('#design-choice', design)
+        page.set_viewport_size(dict(width=width,height=850))
+        page.click('#exam-mode')
+        page.reload()
+        expect(page.locator('#exam-mode')).to_have_attribute('aria-checked','true')
+        nav('insights')
+        expect(page.locator('[data-seconds="3600"]')).to_have_count(1)
+        page.check('#hours-mixed')
+        expect(page.locator('[data-seconds="10800"]')).to_have_count(1)
+        for route in ['overview','today','week','done','board']:
+            nav(route)
+            expect(page.locator('.space-view')).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (design,route)
+        task = page.locator('.space-task').filter(has_text='Exam only')
+        task.locator('[data-space=mark]').click()
+        expect(task.locator('[data-space=retry]')).to_be_visible()
+        nav('exams')
+        page.click('.exam-intake summary')
+        page.select_option('#repeat-source', label='Week 2')
+        save('[data-exam=repeat-group]')
+        page.click('.exam-intake summary')
+        save('[data-exam=repeat-group]')
+        page.click('[data-exam=wall]')
+        expect(page.locator('.reopened').filter(has_text='Exam only')).to_have_count(1)
+        page.click('[data-exam=list]')
+        nav('board')
+        expect(task.locator('[data-space=mark]')).to_be_visible()
+        page.click('#exam-mode')
+        expect(page.locator('#kanban')).to_be_visible()
+        expect(page.locator('.task-card').filter(has_text='Exam only')).to_have_count(0)
+    nav('overview')
+    page.click('#exam-mode')
+    page.click('#timer-start')
+    page.wait_for_selector('[data-productivity-timer-action=pause]')
+    page.wait_for_timeout(1200)
+    page.click('[data-productivity-timer-action=stop]')
+    expect(page.locator('#timer-start')).to_be_visible()
+    assert page.evaluate('state.sessions.some(s=>s.source==="timer"&&s.exam_time)')
     assert not errors, errors
 
 

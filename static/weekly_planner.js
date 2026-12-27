@@ -34,7 +34,7 @@
     return {rows,plannedMinutes:rows.reduce((n,r)=>n+(r.target||0),0),seconds:rows.reduce((n,r)=>n+r.seconds,0)};
   }
   function weekBudget(week){
-    return subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer);
+    return subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer?.exam_time?null:state.active_timer);
   }
   const budgetPercent=r=>r.target?Math.min(100,Math.round(r.seconds/(r.target*60)*100)):0;
   const dayLabels=['Mo','Di','Mi','Do','Fr','Sa','So'];

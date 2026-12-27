@@ -28,6 +28,40 @@ class ExamTest(unittest.TestCase):
         return self.api('/api/exams', dict(action=action, exam_id=self.eid,
                                             task_id=self.tid, **kwargs))['state']
 
+    def test_exam_import_isolated_retry_and_restore(self):
+        payload = dict(format='studytracker.tasks.v1', batch_id='shared', tasks=[
+            dict(title='Week 4', external_id='parent', subject_id='mathe'),
+            dict(title='Exercise 1', external_id='child', parent_external_id='parent', subject_id='mathe')])
+        self.api('/api/import/tasks', payload)
+        state = self.change('import', payload=payload)
+        self.assertEqual(len(server.wall_view(state)['exam_tasks']), 2)
+        self.assertEqual(len(server.wall_view(state)['tasks']), 3)
+        exam = state['exams'][0]
+        tid = exam['items'][1]['task_id']
+        self.assertEqual(server.wall_rows(state, exam)[tid]['source'], 'Week 4')
+        self.api('/api/exams', dict(action='attempt', exam_id=self.eid, task_id=tid))
+        state = self.change('practice-again', task_ids=[tid, tid])
+        restored = server.validate_backup(state)
+        self.assertEqual(len(server.wall_view(restored)['exam_tasks']), 2)
+        link = restored['exams'][0]['items'][1]
+        self.assertFalse(link['done'])
+        self.assertEqual(len(link['attempts']), 1)
+        self.assertTrue(server.change_exam(restored, dict(action='import', exam_id=self.eid,
+                                                        payload=payload))['already_imported'])
+        bad = dict(payload, batch_id='other', tasks=[
+            dict(title='Leak', external_id='oops', parent_id=self.tid, subject_id='mathe')])
+        with self.assertRaises(server.ClientError):
+            self.change('import', payload=bad)
+
+    def test_session_keeps_mode_on_edit_and_backup(self):
+        state = self.api('/api/sessions', dict(subject_id='mathe', started_at=server.iso(),
+                         duration_seconds=3600, exam_time=True))['state']
+        session = state['sessions'][0]
+        state = self.api('/api/sessions/'+session['id'], dict(exam_time=False, title='Edit'), 'PATCH')['state']
+        self.assertTrue(server.validate_backup(state)['sessions'][0]['exam_time'])
+        del state['sessions'][0]['exam_time']
+        self.assertFalse(server.validate_backup(state)['sessions'][0]['exam_time'])
+
     def test_attempts_do_not_reopen_or_change_ratings(self):
         path = '/api/tasks/' + self.tid
         self.api(path, {'status': 'done'}, 'PATCH')
