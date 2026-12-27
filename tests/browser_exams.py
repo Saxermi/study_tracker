@@ -1,5 +1,6 @@
 """Optional end-to-end smoke check. Run python tests/browser_exams.py with Playwright and Chromium."""
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -254,14 +255,30 @@ def exercise(page, url):
     page.click('[data-exam=list]')
     page.click('[data-exam=pick]')  # first active exam
     exam_payload = dict(format='studytracker.tasks.v1', batch_id='demo',
-                        tasks=[dict(external_id='one', title='Exam only', subject_id='mathe', tags=['Week 2'])])
+                        tasks=[dict(external_id='one', title='Exam only', subject_id='mathe', source_week='Week 2')])
     for _ in range(2):
         page.click('.exam-intake summary')
+        expect(page.locator('#exam-prompt')).to_have_value(re.compile('source_week'))
         with page.expect_response(lambda r: r.url.endswith('/api/exams')) as response:
             page.set_input_files('#exam-file', dict(name='exam.json', mimeType='application/json',
                                                     buffer=json.dumps(exam_payload).encode()))
         assert response.value.ok
         expect(page.locator('.exam-row').filter(has_text='Exam only')).to_have_count(1)
+    expect(page.locator('.exam-row').filter(has_text='Exam only')).to_contain_text('Bereits importiert')
+    page.click('[data-exam=wall]')
+    sheet = page.locator('.paper-sheet').filter(has_text='Exam only')
+    expect(sheet.locator('h2')).to_have_text('Week 2')
+    page.click('[data-wall=edit]')
+    form = page.locator('.wall-edit').filter(has_text='Exam only')
+    form.locator('input').fill('Blatt 8')
+    form.locator('[type=submit]').click()
+    expect(sheet.locator('h2')).to_have_text('Blatt 8')
+    page.reload()
+    expect(sheet.locator('h2')).to_have_text('Blatt 8')
+    page.click('[data-wall=edit]')
+    form.locator('[data-wall=reset]').click()
+    expect(sheet.locator('h2')).to_have_text('Week 2')
+    page.click('[data-exam=list]')
     page.evaluate("""async () => {
       for(const exam_time of [false,true]){
         await api('/api/sessions','POST',{subject_id:'mathe',exam_time,

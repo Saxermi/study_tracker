@@ -40,3 +40,5 @@
  .space-view .panel {padding:15px}
  .space-task button { min-height:42px; }
 }
+#exam-prompt { width:100%; min-height:10em; margin-top:8px; }
+.exam-row .exam-match { margin:6px 0; padding-left:9px; border-left:3px solid #ba8a43; font-size:14px; overflow-wrap:anywhere; }

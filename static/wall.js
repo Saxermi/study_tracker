@@ -442,7 +442,7 @@ window.StudyWall = (() => {
       line?.classList.add('pressing');
       const [examId,taskId]=JSON.parse(key);
       const result=await mutate('/api/exams','POST',{exam_id:examId,task_id:taskId,
-        all_subjects:!host.dataset.examId,today:date(0),action:'wall-'+action,date:host.dataset.day,label});
+        all_subjects:!host.dataset.examId,today:date(0),action:'wall-'+(action==='reset'?'group':action),date:host.dataset.day,label});
       line?.classList.remove('pressing');
       if(!result)return;
     }

@@ -21,6 +21,7 @@ import stat
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
 import webbrowser
 from datetime import date, datetime, timedelta, timezone
@@ -759,6 +760,16 @@ def safe_batch_key(v):
     return txt(v, "Batch-ID", 100, True)
 
 
+def source_week(item):
+    """Preserve a printed sheet label, never infer one from exercise numbers or dates."""
+    label = item.get("source_week")
+    if label is None:
+        return {}
+    if type(label) is int:
+        label = f"Woche {number(label, 'Woche', 1, 999)}"
+    return {"source_week": txt(label, "Woche / Blatt", 48, True)}
+
+
 def add_agent_tasks(state, payload, exam=None):
     """Atomic, idempotent import; relationships reference stable external task IDs."""
     if not isinstance(payload, dict) or payload.get("format") != "studytracker.tasks.v1":
@@ -842,6 +853,7 @@ def add_agent_tasks(state, payload, exam=None):
                    "created_at": iso(), "updated_at": iso(), "completed_at": None, "exercise_review": None, "exercise_review_gpt": None}
         if exam:
             created["exam_id"] = scope
+            created.update(source_week(item))
         staged["tasks"].append(created)
         known_external[ext] = created
         parent_external = item.get("parent_external_id")
@@ -916,13 +928,46 @@ def wall_rows(state, exam, tasks=None, tags=None):
             if is_sheet:
                 sources.append(parent["title"])
             label = next((m.group() for text in sources if (m := SOURCE_LABEL.match(text))), "")
+            label = main.get("source_week") or (parent or {}).get("source_week") or label
             rows[key] = {"id": key, "source": label, "members": []}
+        if not rows[key]["source"] and taskrow.get("source_week"):
+            rows[key]["source"] = taskrow["source_week"]
         rows[key]["members"].append(item["task_id"])
     # A selected sheet header is not a third exercise on a two-exercise sheet.
     for key in containers:
         if key in rows and rows[key]["members"] == [key]:
             del rows[key]
     return rows
+
+
+def exam_import_hints(state):
+    """Read-only candidates. Only external IDs within an exam establish identity."""
+    practiced = {i["task_id"] for e in state["exams"] for i in e["items"] if i["attempts"]}
+    index = {}
+    result = []
+    for t in state["tasks"]:
+        normalized = unicodedata.normalize("NFKC", t["title"]).casefold()
+        title = " ".join(re.findall(r"[^\W_]+", normalized))
+        # Require a compound exercise number. A lone 7 is too ambiguous.
+        match = re.search(r"(?<![\d.])\d+(?:\s*\.\s*\d+)+(?!\d|\.\d)", normalized)
+        keys = []
+        if title:
+            keys.append((t["subject_id"], "title", title))
+        if match:
+            keys.append((t["subject_id"], "number", re.sub(r"\s+", "", match.group())))
+        if t.get("exam_id"):
+            row = dict(t)
+            for key in keys:
+                if key in index:
+                    row["possible_match"] = index[key]
+                    break
+            result.append(row)
+        if t["id"] in practiced or t.get("exam_id") or t["status"] == "done":
+            kind = "practiced" if t["id"] in practiced else "known" if t.get("exam_id") else "solved"
+            for key in keys:
+                if key not in index or kind == "practiced" or index[key]["kind"] == "known":
+                    index[key] = {"id": t["id"], "kind": kind, "title": t["title"]}
+    return result
 
 
 def wall_view(state):
@@ -937,7 +982,7 @@ def wall_view(state):
     return {**state,
         "solved_rows": list(wall_rows(state, solved, tasks, tags).values()),
         "tasks": [t for t in tasks.values() if not t.get("exam_id")],
-        "exam_tasks": [t for t in tasks.values() if t.get("exam_id")],
+        "exam_tasks": exam_import_hints(state),
         "exams": [
         {**exam, "wall_rows": list(wall_rows(state, exam, tasks, tags).values())}
         for exam in state["exams"]]}
@@ -1569,7 +1614,7 @@ def validate_backup(v):
         # Validate parent links in a second pass: the parent may occur later in JSON.
         fields = task_fields(s, {**tr, "parent_id": None})
         scope = {"exam_id": txt(tr["exam_id"], "Prüfung", 80, True)} if tr.get("exam_id") else {}
-        s["tasks"].append({"id": tid, **scope, **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
+        s["tasks"].append({"id": tid, **scope, **source_week(tr), **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
                            "created_at": timestamp(tr.get("created_at", iso())).isoformat(timespec="seconds"),
                            "updated_at": timestamp(tr.get("updated_at", iso())).isoformat(timespec="seconds"),
                            "completed_at": timestamp(tr["completed_at"]).isoformat(timespec="seconds") if tr.get("completed_at") else None,

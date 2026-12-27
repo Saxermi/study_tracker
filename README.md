@@ -339,6 +339,8 @@ In **Exam prep** add an exam or project deadline for a subject. Select individua
 
 Use **Log attempt** to save an optional assessment with the existing copy/paste prompt. Saving advances the practice count, even for a partial answer. **Retry** puts it back in the remaining count. Deselecting keeps prior attempts. Board completion, original ratings, sessions and parent status stay unchanged. Deleting the underlying task also removes its exam links and attempts. Full JSON backups include exams and attempts. Full backups and exports are not limited to the current workspace.
 
+**Copy GPT prompt** in the exam import panel includes the selected subject ID. For example, a task may include `"title": "NumCSE 7.4.3", "source_week": "Week 4"` if the material explicitly names Week 4. Omit the field when unknown. The wall uses this label before legacy tags or title prefixes. **Assign weeks** overrides it, and **Source** restores the original. A possible match is a same-subject hint based on a normalized title or compound exercise number. Only scoped import IDs suppress duplicates. Use **Retry** to reopen a practiced item without losing its assessments.
+
 **My time** edits the shared daily capacity and weekly subject budget. Pick a day to choose the week. Save each field separately and clear it to remove a limit. No sessions are scheduled. Exams stay visible through their local deadline, then appear in **Archive**. Edit the date there to bring one back.
 
 Optional browser regression check with Python Playwright and Chromium installed: run `python tests/browser_exams.py`. The test starts a separate local instance with temporary profile and backup folders.

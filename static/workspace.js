@@ -48,6 +48,8 @@ window.ExamSpace=(()=>{
     const groups=repeatGroups(e);
     return `<details class="exam-intake"><summary>${tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
       <p>${tr('Nur für diese Prüfung. Verwende die gewohnte Aufgaben-JSON für','Only for this exam. Use the usual task JSON for')} ${h(subject(e.subject_id).name)}.</p>
+      <button type="button" class="btn outline" data-exam="copy-import">${tr('GPT-Prompt kopieren','Copy GPT prompt')}</button>
+      <textarea id="exam-prompt" readonly hidden aria-label="GPT prompt">${h(StudyImportWizard.examPrompt(subject(e.subject_id),StudyI18n.language))}</textarea>
       <input type="file" accept=".json" id="exam-file" aria-label="${tr('Prüfungsaufgaben importieren','Import exam tasks')}">
       ${groups.length?`<div><select id="repeat-source" aria-label="${tr('Gelöste Aufgaben','Solved tasks')}">
       <option value="all">${tr('Alle gelösten Aufgaben','All solved tasks')}</option>
