@@ -3,7 +3,7 @@
 window.ExamSpace=(()=>{
   const tr=(de,en)=>StudyI18n.language==='en'?en:de;
   const h=escapeHtml, toggle=$('#exam-mode');
-  let owner,active=false,mixed=false,period='all',snapshot,allSessions=[],rows=[];
+  let owner,active=false,mixed=false,period='all',snapshot,allSessions=[],rows=[],examSeconds=new Map();
   const matches=s=>!!s.exam_time===active;
   const key=()=> 'studytracker.exam-mode.'+user.id;
   function prepare(){
@@ -14,6 +14,8 @@ window.ExamSpace=(()=>{
     if(snapshot!==state){
       snapshot=state;
       allSessions=state.sessions;
+      examSeconds=new Map();
+      for(const session of allSessions){if(session.exam_id&&session.exam_task_id){const ref=JSON.stringify([session.exam_id,session.exam_task_id]);examSeconds.set(ref,(examSeconds.get(ref)||0)+session.duration_seconds)}}
       state.sessions=allSessions.filter(matches);
     }
     toggle.textContent=tr('Prüfungsmodus','Exam mode');
@@ -105,6 +107,7 @@ window.ExamSpace=(()=>{
     return `<article class="space-task" style="--tone:${h(subject(e.subject_id).color)}">
       <small>${h(e.title)} / ${h(r.group||tr('Ohne Woche','Unassigned'))}</small>
       <strong>${h(r.title)}</strong>
+      <small data-exam-focus-seconds="${(examSeconds.get(r.id)||0)}">${tr('Fokuszeit','Focus time')} · ${fmt((examSeconds.get(r.id)||0))}</small>
       ${r.practiced&&!r.done?`<small>↻ ${tr('Wieder offen','Open again')}</small>`:''}
       <div><button data-space="${r.done?'retry':'mark'}" data-ref="${h(r.id)}">${r.done?tr('Wieder öffnen','Open again'):tr('Als geübt markieren','Mark practiced')}</button>
       ${r.done?'':`<button data-space="${r.today?'remove':'add'}" data-ref="${h(r.id)}">${r.today?tr('Von heute entfernen','Remove from today'):tr('+ Heute','+ Today')}</button>`}
@@ -180,6 +183,8 @@ window.ExamSpace=(()=>{
       const row=rows.find(r=>r.id===b.dataset.ref);
       $('#timer-subject').value=row.context.exam.subject_id;
       renderTimerTasks();
+      $('#timer-task').value=JSON.stringify([exam_id,task_id]);
+      if(!$('#timer-task').value)return toast(tr('Aufgabe nicht verfügbar.','Task unavailable.'),true);
       $('#timer-title').value=row.title.slice(0,180);
       return timerAction('start');
     }

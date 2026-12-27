@@ -93,6 +93,115 @@ class ExamTest(unittest.TestCase):
         del state['sessions'][0]['exam_time']
         self.assertFalse(server.validate_backup(state)['sessions'][0]['exam_time'])
 
+    def run_exam_timer(self, eid, tid, *, title="Free session"):
+        from datetime import timedelta
+        start = self.api('/api/timer/start', dict(subject_id='mathe', exam_time=True,
+                         exam_id=eid, exam_task_id=tid, title=title))['state']
+        self.assertEqual(start['active_timer']['exam_id'], eid)
+        self.assertEqual(start['active_timer']['exam_task_id'], tid)
+        self.assertIsNone(start['active_timer']['task_id'])
+        with patch.object(server, 'now', return_value=server.now()+timedelta(seconds=65)):
+            # A changed view must not affect the mode or identity captured at start.
+            result = self.api('/api/timer/stop', dict(exam_time=False, exam_id='ignored'))
+        return result['state']['sessions'][-1]
+
+    def test_exam_timer_repeated_and_identical_titles(self):
+        self.api('/api/tasks/'+self.tid, {'status':'done'}, 'PATCH')
+        self.change('select')
+        twin = self.api('/api/tasks', dict(subject_id='mathe', title='KKT'))['task_id']
+        another = self.api('/api/exams', dict(action='create', title='Other exam',
+                           subject_id='mathe', deadline='2027-02-16'))['exam_id']
+        self.api('/api/exams', dict(action='select', exam_id=another, task_id=self.tid))
+        self.api('/api/exams', dict(action='select', exam_id=self.eid, task_id=twin))
+        original = server.load_profile(self.user)['tasks']
+        a = self.run_exam_timer(self.eid, self.tid)
+        self.change('attempt')
+        self.change('retry')
+        b = self.run_exam_timer(self.eid, self.tid)
+        c = self.run_exam_timer(self.eid, twin)
+        d = self.run_exam_timer(another, self.tid)
+        self.assertEqual(len({x['id'] for x in (a,b,c,d)}),4)
+        self.assertEqual([x['title'] for x in (a,b,c,d)], ['KKT']*4)
+        self.assertEqual([(x['exam_id'],x['exam_task_id']) for x in (a,b,c,d)],
+                         [(self.eid,self.tid),(self.eid,self.tid),(self.eid,twin),(another,self.tid)])
+        state = server.load_profile(self.user)
+        self.assertEqual(state['tasks'],original)
+        self.assertEqual(len(state['exams'][0]['items'][0]['attempts']),1)
+        self.assertFalse(state['exams'][0]['items'][0]['done'])
+        self.assertEqual(server.validate_backup(state)['sessions'],state['sessions'])
+        backup = self.api('/api/import/backup', dict(app='StudyTracker',version=2,data=state))['state']
+        self.assertEqual(backup['sessions'],state['sessions'])
+        edited = self.api('/api/sessions/'+a['id'],dict(title='Renamed',exam_time=False),'PATCH')['state']['sessions'][0]
+        self.assertEqual((edited['exam_id'],edited['exam_task_id']),(self.eid,self.tid))
+        self.assertTrue(edited['exam_time'])
+
+    def test_exam_timer_free_legacy_and_invalid_references(self):
+        self.change('select')
+        free = self.run_exam_timer(None,None)
+        self.assertIsNone(free['exam_task_id'])
+        exam_only = self.run_exam_timer(self.eid,None)
+        self.assertEqual(exam_only['exam_id'],self.eid)
+        wrong = self.api('/api/tasks',dict(subject_id='info',title='KKT'))['task_id']
+        for fields in (
+            dict(exam_time=False,exam_id=self.eid,exam_task_id=self.tid),
+            dict(exam_time=True,exam_task_id=self.tid),
+            dict(exam_time=True,exam_id=self.eid,exam_task_id=wrong),
+            dict(exam_time=True,exam_id='missing',exam_task_id=self.tid),
+            dict(exam_time=True,task_id=self.tid),
+        ):
+            with self.assertRaises(server.ClientError):
+                self.api('/api/timer/start',dict(subject_id='mathe',**fields))
+        state=server.load_profile(self.user)
+        self.assertIsNone(state['active_timer'])
+        for key in ('exam_id','exam_task_id'):
+            state['sessions'][0].pop(key)
+        restored=server.validate_backup(state)
+        self.assertTrue(restored['sessions'][0]['exam_time'])
+        self.assertIsNone(restored['sessions'][0]['exam_id'])
+
+    def test_exam_timer_pauses_and_backup_after_edit(self):
+        from datetime import timedelta
+        self.change('select')
+        base=server.now()
+        for offset,path,body in [
+            (0,'start',dict(exam_time=True,subject_id='mathe',exam_id=self.eid,exam_task_id=self.tid)),
+            (20,'break-start',{}),(50,'break-end',{}),(80,'pause',{}),(90,'resume',{}),
+            (120,'stop',{'complete_task':True})
+        ]:
+            with patch.object(server,'now',return_value=base+timedelta(seconds=offset)):
+                if body.get('complete_task'):
+                    with self.assertRaises(server.ClientError):
+                        self.api('/api/timer/'+path,body)
+                else:
+                    self.api('/api/timer/'+path,body)
+        with patch.object(server,'now',return_value=base+timedelta(seconds=120)):
+            entry=self.api('/api/timer/stop',{})['state']['sessions'][0]
+        self.assertEqual(entry['duration_seconds'],80)
+        self.assertEqual(entry['break_seconds'],30)
+        result=self.api('/api/sessions/'+entry['id'],{'notes':'Edited'},'PATCH')['state']
+        saved=result['sessions'][0]
+        self.assertEqual(saved['exam_task_id'],self.tid)
+        self.assertEqual(saved['ended_at'],entry['ended_at'])
+        self.assertEqual(saved['focus_intervals'],entry['focus_intervals'])
+        self.assertEqual(server.validate_backup(result)['sessions'][0],saved)
+        self.assertEqual(server.task(result,self.tid)['status'],'todo')
+
+    def test_exam_timer_wall_parent_and_historical_removal(self):
+        child=self.api('/api/tasks',dict(subject_id='mathe',title='Part a',parent_id=self.tid))['task_id']
+        self.api('/api/exams',dict(action='select',exam_id=self.eid,task_id=child))
+        linked=self.run_exam_timer(self.eid,self.tid)
+        # Removing the selected child must not lose the historical session reference.
+        self.api('/api/exams',dict(action='remove',exam_id=self.eid,task_id=child))
+        state=server.load_profile(self.user)
+        self.assertEqual(server.validate_backup(state)['sessions'][0]['exam_task_id'],self.tid)
+        with self.assertRaises(server.ClientError):
+            self.api('/api/tasks/'+self.tid,dict(subject_id='info'),'PATCH')
+        self.api('/api/tasks/'+self.tid,{},'DELETE')
+        restored=server.validate_backup(server.load_profile(self.user))
+        self.assertIsNone(restored['sessions'][0]['exam_task_id'])
+        self.assertEqual(restored['sessions'][0]['exam_id'],self.eid)
+        self.assertEqual(restored['sessions'][0]['duration_seconds'],linked['duration_seconds'])
+
     def test_attempts_do_not_reopen_or_change_ratings(self):
         path = '/api/tasks/' + self.tid
         self.api(path, {'status': 'done'}, 'PATCH')
