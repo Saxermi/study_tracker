@@ -181,7 +181,7 @@
     const setting=$p('#productivity-focus-enabled');
     if(setting)setting.checked=state.settings?.focus_mode_enabled!==false;
     renderFocus();
-    if(currentPage!=='today')return;
+    if(currentPage!=='today'||window.ExamSpace?.active)return;
     const day = localDay(new Date());
     displayedDay = day;
     const plan = state.productivity?.daily_plans?.[day] || {priority_ids:[],capacity_minutes:null};

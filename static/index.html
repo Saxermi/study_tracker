@@ -25,6 +25,8 @@
   <script src="/exams.js" defer></script>
   <link rel="stylesheet" href="/folio.css">
   <link rel="stylesheet" href="/wall.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
 </head>
 <body>
   <div id="auth-screen" class="auth-screen">
@@ -52,7 +54,7 @@
       <div class="sidebar-footer"><div class="cloud-tag"><span><strong>Offline-first</strong><small>Bereit für Polybox</small></span><span data-icon="cloud"></span></div><div class="app-version">STUDYTRACKER <span>V4.0</span></div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><strong class="folio-wordmark" data-no-translate>StudyTracker</strong><div class="crumb">Workspace <span>/</span> <strong id="crumb-current">Übersicht</strong></div><div class="top-actions"><div class="preferences"><button type="button" class="pref-btn lang-toggle" title="Switch language / Sprache wechseln">EN</button><button type="button" class="pref-btn theme-toggle" title="Dark mode / Dunkelmodus">◐</button></div><span class="date" id="today"></span><div class="user-pill"><div class="avatar" id="avatar">A</div><div><strong id="user-name">Alex</strong><small id="user-role">Mein Account</small></div></div><button class="icon-btn" title="Abmelden" id="logout-btn"><span data-icon="logout"></span></button><button class="icon-btn mobile-toggle" title="Navigation" id="mobile-toggle" aria-controls="sidebar" aria-expanded="false"><span data-icon="menu"></span></button></div></header>
+      <header class="topbar"><strong class="folio-wordmark" data-no-translate>StudyTracker</strong><div class="crumb">Workspace <span>/</span> <strong id="crumb-current">Übersicht</strong></div><div class="top-actions"><div class="preferences"><button id="exam-mode" class="pref-btn" data-no-translate role="switch" aria-checked="false">Exam</button><button type="button" class="pref-btn lang-toggle" title="Switch language / Sprache wechseln">EN</button><button type="button" class="pref-btn theme-toggle" title="Dark mode / Dunkelmodus">◐</button></div><span class="date" id="today"></span><div class="user-pill"><div class="avatar" id="avatar">A</div><div><strong id="user-name">Alex</strong><small id="user-role">Mein Account</small></div></div><button class="icon-btn" title="Abmelden" id="logout-btn"><span data-icon="logout"></span></button><button class="icon-btn mobile-toggle" title="Navigation" id="mobile-toggle" aria-controls="sidebar" aria-expanded="false"><span data-icon="menu"></span></button></div></header>
       <div class="main-inner">
         <section id="page-overview" class="page visible">
           <div class="page-heading"><div><div class="eyebrow">DEIN PERSÖNLICHES LERNCOCKPIT</div><h1 class="folio-title">Übersicht</h1><h1>Dein Lernen. <span>Im Blick.</span></h1><p>Ein guter Plan, klare Zahlen und Zeit für echte Pausen.</p></div><button class="btn outline" id="overview-entry"><span data-icon="plus"></span> Zeit nachtragen</button></div>

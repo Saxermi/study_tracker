@@ -69,13 +69,20 @@
       ${r.next_action?`<strong>→ ${h(r.next_action)}</strong>`:''}`;
   }
 
+  let repeated=new Set();
   function taskRow(t,item) {
     const id=t.id, included=item?.selected;
     const history=item?.attempts||[];
+    const match=t.possible_match;
+    const reason=match && {solved:tr('im Semester gelöst','solved in semester'),
+      practiced:tr('früher geübt','practiced before'),known:tr('bereits im Prüfungsbereich','already in exam prep')}[match.kind];
     return `<article class="exam-row" data-search="${h([t.title,t.description].join(' ').toLowerCase())}">
       <div><h4>${h(t.title)}</h4>
-      <small>${t.status==='done'?tr('Bereits gelöst','Previously completed'):tr('Offene Aufgabe','Open task')}
-      ${included?separator()+(item.done?tr('Geübt ✓','Practiced ✓'):tr('Ausgewählt','Selected')):''}</small>
+      <small>${t.exam_id?tr('Prüfungsaufgabe','Exam task'):t.status==='done'?tr('Bereits gelöst','Previously completed'):tr('Offene Aufgabe','Open task')}
+      ${included?separator()+(item.done?tr('Geübt ✓','Practiced ✓'):history.length?tr('Wieder offen','Open again'):tr('Ausgewählt','Selected')):''}</small>
+      ${repeated.has(t.id)?`<small> · ${tr('Bereits importiert','Already imported')}</small>`:''}
+      ${t.source_week?`<small> · ${h(t.source_week)}</small>`:''}
+      ${match?`<p class="exam-match">${tr('Möglicher Treffer','Possible match')} · ${reason} — ${h(match.title)}</p>`:''}
       ${evidence(latest(t,item,source))}
       ${t.description?`<details><summary>${tr('Beschreibung','Description')}</summary><p>${h(t.description)}</p></details>`:''}
       ${history.length?`<details><summary>${tr('Versuche','Attempts')} (${history.length})</summary>
@@ -89,7 +96,7 @@
 
   function practice(e) {
     const links=new Map(e.items.map(i=>[i.task_id,i]));
-    const tasks=state.tasks.filter(t=>links.has(t.id)||t.subject_id===e.subject_id);
+    const tasks=state.tasks.filter(t=>links.has(t.id)||t.subject_id===e.subject_id).concat((state.exam_tasks||[]).filter(t=>t.exam_id===e.id));
     const chosen=tasks.filter(t=>links.get(t.id)?.selected);
     const done=chosen.filter(t=>links.get(t.id).done).length;
     const list=archived?chosen:tasks;
@@ -107,6 +114,7 @@
       <span class="eyebrow">${h(subject(e.subject_id)?.name)}${separator()}${dateLabel(e.deadline)}</span>
       <h2>${h(e.title)}</h2>
       <details><summary>${tr('Titel oder Datum ändern','Edit title or date')}</summary>${editor(e)}</details>
+      ${archived?'':ExamSpace.intake(e)}
       <p>${done} ${tr('geübt','practiced')}${separator()}${chosen.length-done} ${tr('verbleibend','remaining')}</p>
       <progress aria-label="${tr('Geübt','Practiced')}" value="${done}" max="${chosen.length||1}"></progress>
       <p>${tr('Ein Versuch zählt als geübt. Die ursprüngliche Aufgabe bleibt unverändert.','One attempt counts as practiced. The original task stays unchanged.')}</p>
@@ -134,6 +142,7 @@
     if(owner!==accountEpoch){
       root.replaceChildren();
       StudyWall.reset(user.id);
+      repeated.clear();
       owner=accountEpoch;selected=null;archived=false;filter='all';source='self';query='';day=localDate(new Date());
     }
     const rows=visibleExams(state.exams||[],localDate(new Date()),archived);
@@ -159,11 +168,35 @@
     search();
   }
   window.renderExams=render;
+  window.openPrep=(wall=false)=>{
+    archived=false;
+    StudyWall.open(wall?'':null);
+    showPage('exams');
+  };
   root.addEventListener('input',event=>{
     if(event.target.id==='exam-search'){query=event.target.value;search()}
   });
-  root.addEventListener('change',event=>{
+  root.addEventListener('change',async event=>{
     const {id,value}=event.target;
+    if(id==='exam-file'){
+      const file=event.target.files[0];
+      if(!file)return;
+      const exam_id=selected;
+      try{
+        if(file.size>8*1024*1024)throw Error(tr('Datei zu groß','File too large'));
+        const payload=StudyImportWizard.parseTaskImport(await file.text());
+        const ids=new Set(payload.tasks.map(t=>t?.external_id?.trim?.()));
+        const known=(state.exam_tasks||[]).filter(t=>t.exam_id===exam_id&&ids.has(t.external_id));
+        const result=await send('import',{exam_id,payload});
+        if(result){
+          repeated=new Set(known.map(t=>t.id));
+          filter=result.skipped?'all':'selected';query='';render();
+          toast(result.added+tr(' importiert, ',' imported, ')+result.skipped+tr(' übersprungen',' skipped'));
+        }
+      }catch(error){toast(error.message,true)}
+      event.target.value='';
+      return;
+    }
     if(id==='wall-exam'){
       if(value)selected=value;
       StudyWall.open(value,true);render();
@@ -193,6 +226,25 @@
     const b=event.target.closest('[data-exam]');
     if(!b)return;
     const {exam:action,id}=b.dataset;
+    if(action==='copy-import'){
+      const field=root.querySelector('#exam-prompt');
+      try{
+        await navigator.clipboard.writeText(field.value);
+        toast(tr('Prompt kopiert','Prompt copied'));
+      }catch{
+        field.hidden=false;field.select();
+        toast(tr('Markierten Prompt kopieren','Copy the selected prompt'));
+      }
+      return;
+    }
+    if(action==='repeat-group'){
+      const task_ids=ExamSpace.repeatIds(current(),root.querySelector('#repeat-source').value);
+      if(task_ids.length && await send('practice-again',{task_ids})){
+        filter='selected';query='';render();
+        toast(tr('Zum Üben geöffnet','Opened for practice'));
+      }
+      return;
+    }
     if(action==='add-subject'){
       StudyWall.open(null);
       render();

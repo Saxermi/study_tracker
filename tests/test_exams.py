@@ -28,6 +28,71 @@ class ExamTest(unittest.TestCase):
         return self.api('/api/exams', dict(action=action, exam_id=self.eid,
                                             task_id=self.tid, **kwargs))['state']
 
+    def test_exam_import_isolated_retry_and_restore(self):
+        payload = dict(format='studytracker.tasks.v1', batch_id='shared', tasks=[
+            dict(title='Week 4', external_id='parent', subject_id='mathe'),
+            dict(title='Exercise 1', external_id='child', parent_external_id='parent', subject_id='mathe')])
+        self.api('/api/import/tasks', payload)
+        state = self.change('import', payload=payload)
+        self.assertEqual(len(server.wall_view(state)['exam_tasks']), 2)
+        self.assertEqual(len(server.wall_view(state)['tasks']), 3)
+        exam = state['exams'][0]
+        tid = exam['items'][1]['task_id']
+        self.assertEqual(server.wall_rows(state, exam)[tid]['source'], 'Week 4')
+        self.api('/api/exams', dict(action='attempt', exam_id=self.eid, task_id=tid))
+        state = self.change('practice-again', task_ids=[tid, tid])
+        restored = server.validate_backup(state)
+        self.assertEqual(len(server.wall_view(restored)['exam_tasks']), 2)
+        link = restored['exams'][0]['items'][1]
+        self.assertFalse(link['done'])
+        self.assertEqual(len(link['attempts']), 1)
+        self.assertTrue(server.change_exam(restored, dict(action='import', exam_id=self.eid,
+                                                        payload=payload))['already_imported'])
+        bad = dict(payload, batch_id='other', tasks=[
+            dict(title='Leak', external_id='oops', parent_id=self.tid, subject_id='mathe')])
+        with self.assertRaises(server.ClientError):
+            self.change('import', payload=bad)
+
+    def test_week_and_possible_matches_are_only_hints(self):
+        def upload(key, title, **fields):
+            payload = dict(format='studytracker.tasks.v1', batch_id=key, tasks=[
+                dict(subject_id='mathe', external_id=key, title=title, **fields)])
+            return server.wall_view(self.change('import', payload=payload))
+
+        self.api('/api/tasks/'+self.tid, dict(status='done', title='NumCSE 7.4.3'), 'PATCH')
+        self.api('/api/tasks', dict(subject_id='info', title='Exercise 9.1.2', status='done'))
+        view = upload('first', 'Übung 7.4.3 – Iteration', source_week='Woche 4')
+        new = view['exam_tasks'][0]
+        self.assertEqual(new['possible_match']['id'], self.tid)
+        self.assertEqual(new['possible_match']['kind'], 'solved')
+        self.assertNotEqual(new['id'], self.tid)
+        self.assertFalse(view['exams'][0]['items'][0]['done'])
+        self.assertEqual(view['exams'][0]['wall_rows'][0]['source'], 'Woche 4')
+        self.api('/api/exams', dict(action='attempt', exam_id=self.eid, task_id=new['id'],
+                                    self={'outcome':'partial'}))
+        view = upload('second', 'ÜBUNG 7.4.3: Iteration', due_date='2027-01-28')
+        self.assertEqual(view['exam_tasks'][1]['possible_match']['kind'], 'practiced')
+        self.assertEqual(view['exams'][0]['wall_rows'][1]['source'], '')
+        view = upload('third', 'Exercise 9.1.2')
+        self.assertNotIn('possible_match', view['exam_tasks'][2])
+        view = upload('first', 'Different', source_week='Week 20')
+        self.assertEqual(len(view['exam_tasks']), 3)
+        restored = server.validate_backup(server.load_profile(self.user))
+        self.assertEqual(server.task(restored,new['id'])['source_week'], 'Woche 4')
+        self.assertEqual(server.task(restored,self.tid)['status'], 'done')
+        self.assertEqual(restored['exams'][0]['items'][0]['attempts'][0]['self']['outcome'], 'partial')
+        with self.assertRaises(server.ClientError):
+            upload('bad','Task',source_week=['Week 4'])
+
+    def test_session_keeps_mode_on_edit_and_backup(self):
+        state = self.api('/api/sessions', dict(subject_id='mathe', started_at=server.iso(),
+                         duration_seconds=3600, exam_time=True))['state']
+        session = state['sessions'][0]
+        state = self.api('/api/sessions/'+session['id'], dict(exam_time=False, title='Edit'), 'PATCH')['state']
+        self.assertTrue(server.validate_backup(state)['sessions'][0]['exam_time'])
+        del state['sessions'][0]['exam_time']
+        self.assertFalse(server.validate_backup(state)['sessions'][0]['exam_time'])
+
     def test_attempts_do_not_reopen_or_change_ratings(self):
         path = '/api/tasks/' + self.tid
         self.api(path, {'status': 'done'}, 'PATCH')

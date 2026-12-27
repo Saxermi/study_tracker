@@ -211,7 +211,7 @@ window.StudyWall = (() => {
       const saved=pos>=0;
       const selected=!saved&&draft.has(id);
       const onNote=tr('Auf dem Zettel','On note');
-      return `<li class="wall-line draft-line ${practiced?'marked':''}">
+      return `<li class="wall-line draft-line ${done?'marked':practiced?'reopened':''}">
         <button class="wall-title" data-wall="toggle" data-key="${h(id)}" aria-pressed="${selected}"
           aria-label="${h(description)} — ${status}${saved?' / '+onNote:''}" ${saved?'disabled':''}>
           <span class="wall-tick" aria-hidden="true">${done?'✓':practiced?'↻':''}</span>
@@ -219,7 +219,7 @@ window.StudyWall = (() => {
           <b aria-hidden="true">${selected?'✓':saved?'':'+'}</b>
         </button></li>`;
     }
-    if(daily) return `<li class="wall-line ${practiced?'marked':''}">
+    if(daily) return `<li class="wall-line ${done?'marked':practiced?'reopened':''}">
       <small class="slip-source" style="--subject:${row.context.color}">${h(row.context.label)} / ${h(heading(group))}</small>${titleButton}
       <div class="slip-tools">
       ${control('up',id,'↑',tr('Nach oben','Move up')+' — '+description,pos===0)}
@@ -230,7 +230,7 @@ window.StudyWall = (() => {
       <button type="submit">${tr('Speichern','Save')}</button>
       ${manual!==undefined?control('reset',id,tr('Quelle','Source'),tr('Manuelle Zuordnung entfernen','Remove override')):''}
       </form></li>`;
-    return `<li class="wall-line ${practiced?'marked':''}">${titleButton}
+    return `<li class="wall-line ${done?'marked':practiced?'reopened':''}">${titleButton}
       ${pos<0?control('add',id,'+',add+' — '+description):remove}</li>`;
   }
 
@@ -442,7 +442,7 @@ window.StudyWall = (() => {
       line?.classList.add('pressing');
       const [examId,taskId]=JSON.parse(key);
       const result=await mutate('/api/exams','POST',{exam_id:examId,task_id:taskId,
-        all_subjects:!host.dataset.examId,today:date(0),action:'wall-'+action,date:host.dataset.day,label});
+        all_subjects:!host.dataset.examId,today:date(0),action:'wall-'+(action==='reset'?'group':action),date:host.dataset.day,label});
       line?.classList.remove('pressing');
       if(!result)return;
     }
@@ -480,5 +480,5 @@ window.StudyWall = (() => {
     event.preventDefault();
     change(form,'group',form.dataset.key,form.querySelector('input').value.trim());
   });
-  return {render,reset,open,preferred:()=>preferred};
+  return {render,reset,open,rowsFor,preferred:()=>preferred};
 })();

@@ -323,7 +323,7 @@ See the [GitHub Actions test workflow](.github/workflows/tests.yml). Tests cover
 | [Changelog](CHANGELOG.md) | Changes across releases |
 | [German README](README.de.md) · [German agent instructions](AGENTS.de.md) | German-language documentation |
 
-**Scope and limitations:** No built-in email reader, autonomous cloud AI, native mobile application, spaced-repetition engine, exam mode or per-attempt exercise history. Planning tools are optional, and time tracked is not a validated measure of learning quality. The app is intended for local, single-writer use.
+**Scope and limitations:** No built-in email reader, autonomous cloud AI, native mobile application, or spaced-repetition engine. Planning tools are optional, and time tracked is not a validated measure of learning quality. The app is intended for local, single-writer use.
 
 Contributions are welcome via [issues](https://github.com/Saxermi/study_tracker/issues) and pull requests. Licensed under the [MIT License](LICENSE).
 
@@ -331,9 +331,15 @@ Contributions are welcome via [issues](https://github.com/Saxermi/study_tracker/
 
 Select **Settings → Design** to switch between Folio, Modern and Legacy. Folio is the default for browsers without a saved preference. It places navigation above the workspace on desktop, stacks board columns on phones and keeps subject colors as narrow bars next to their labels. The choice is stored in this browser, independently of language, account data and light/dark mode.
 
+The **Exam mode** switch beside the language control changes the workspace for this account and browser. Exam prep remains available in either mode. Today follows the wall note, Week shows manually chosen notes, and Kanban groups active main exercises by open, today and practiced. Timer starts and manual sessions inherit the current mode. Switching while a timer runs leaves it in the original mode. Old records count as semester time. The subject-hours panel has its own all-time, week and day filters and can include both modes.
+
+In **Exam prep → Import or practice again**, use a standard single-subject studytracker.tasks.v1 file. The target exam supplies the subject ID if omitted. Batch and external IDs are scoped to this exam. Existing solved work can be reopened for practice individually, by source sheet or all at once. Exam imports stay out of the semester board. Settings imports and watched-folder imports continue to target the semester.
+
 In **Exam prep** add an exam or project deadline for a subject. Select individual open tasks or choose **Solved → Practice again**, including archived completed tasks. **Selected** is your practice list. **Errors & help** uses the latest available assessment per source for each problem. Choose Self or GPT to see partial or incorrect outcomes, issues, skill gaps and help ratings of at least 3/5. An unassessed attempt does not clear earlier evidence.
 
-Use **Log attempt** to save an optional assessment with the existing copy/paste prompt. Saving advances the practice count, even for a partial answer. **Retry** puts it back in the remaining count. Deselecting keeps prior attempts. Board completion, original ratings, sessions and parent status stay unchanged. Deleting the underlying task also removes its exam links and attempts. Full JSON backups include exams and attempts. The task CSV and Insights still describe original tasks.
+Use **Log attempt** to save an optional assessment with the existing copy/paste prompt. Saving advances the practice count, even for a partial answer. **Retry** puts it back in the remaining count. Deselecting keeps prior attempts. Board completion, original ratings, sessions and parent status stay unchanged. Deleting the underlying task also removes its exam links and attempts. Full JSON backups include exams and attempts. Full backups and exports are not limited to the current workspace.
+
+**Copy GPT prompt** in the exam import panel includes the selected subject ID. For example, a task may include `"title": "NumCSE 7.4.3", "source_week": "Week 4"` if the material explicitly names Week 4. Omit the field when unknown. The wall uses this label before legacy tags or title prefixes. **Assign weeks** overrides it, and **Source** restores the original. A possible match is a same-subject hint based on a normalized title or compound exercise number. Only scoped import IDs suppress duplicates. Use **Retry** to reopen a practiced item without losing its assessments.
 
 **My time** edits the shared daily capacity and weekly subject budget. Pick a day to choose the week. Save each field separately and clear it to remove a limit. No sessions are scheduled. Exams stay visible through their local deadline, then appear in **Archive**. Edit the date there to bring one back.
 
@@ -347,14 +353,14 @@ Open **Exam prep → Study wall**. **All subjects** shows selected exercises fro
 
 **Select exercises** starts a temporary selection. Tap whole rows across sheets and filters, choose today, tomorrow or a date, then **Save selection** to append new entries in click order in one request. Blue outlines distinguish the draft from green practice marks. Cancel or reload discards the draft.
 
-**Progress** summarizes current practice by subject and source sheet within the active filter. Each main exercise counts once per exam. Reopened exercises count as open and keep their historical highlights.
+**Progress** summarizes current practice by subject and source sheet within the active filter. Each main exercise counts once per exam. Reopened exercises count as open and keep their attempt history.
 
 The daily note combines the existing notes for the chosen day. Every reference identifies both an exam and a main exercise. If two exams use the same exercise, their attempts stay independent. Filtering by exam narrows both the sheets and the daily note while preserving other entries. Past exams disappear from both views but keep their notes and attempts in the archive. Full JSON backups also store the cross-subject order. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
 
 - The wall groups linked parts under their main exercise. A sheet header such as “Blatt 3” with explicitly numbered “Aufgabe 1” and “Aufgabe 2” children is a container. Free-standing titles are not automatically linked as parts. Use the regular parent field for parts a/b/c.
 - Explicit labels at the start of an exercise tag or title, such as “Blatt 3”, “Week 5” or “Exercise sheet 7”, supply the grouping. No planner, deadline or activity dates are used. **Assign weeks** lets you set any short label, save an empty label for **Unassigned**, or return to the source label. Overrides apply only to this exam.
 - Pick **Today** or **Tomorrow** at any time. Use + on any sheet, then the arrows or minus on the daily note. Each date holds ordered references. You can bring over individual open rows from the preceding day. **Surprise me** suggests one open exercise outside the note. Only pressing + adds it.
-- Tap an exercise title or press Enter/Space to record an unrated exam attempt for each still-open selected member of that row. This leaves the board, session history and previous ratings alone. A check reopens the row for practice. The ink stays because prior attempts still exist. Individual parts and detailed assessments remain available in the exercise list.
+- Tap an exercise title or press Enter/Space to record an unrated exam attempt for each still-open selected member of that row. This leaves the board, session history and previous ratings alone. A check reopens the row for practice. The green stroke clears on both notes. A return arrow indicates previous practice. Individual parts and detailed assessments remain available in the exercise list.
 - Full JSON backups preserve the day references, manual grouping and existing exam attempt history. Older profiles require no conversion. The wall is derived at display time. No second completion history is stored.
 
 The handwritten typeface is Kalam Latin 400 from @fontsource/kalam 6.0.0, served locally under the [SIL Open Font License](static/Kalam-OFL.txt).
