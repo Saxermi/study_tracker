@@ -395,6 +395,7 @@ def exercise(page, url, through_import=False):
     assert page.evaluate('[state.active_timer.exam_id,state.active_timer.exam_task_id]')==ref
     page.wait_for_timeout(1200)
     page.click('[data-productivity-timer-action=stop]')
+    page.wait_for_function('state.active_timer === null')
     assert page.evaluate('state.sessions.filter(s=>s.source==="timer"&&s.exam_task_id).length')==2
     page.select_option('#timer-task','')
     page.click('#timer-start')
