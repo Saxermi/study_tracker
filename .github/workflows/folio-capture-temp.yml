@@ -1,0 +1,35 @@
+name: One-time Folio screenshot capture
+on:
+  push:
+    branches: [docs/folio-capture]
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser testing dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Capture real interface with synthetic data
+        run: TZ=Europe/Zurich python scripts/capture_folio.py --output docs/screenshots/folio
+      - name: Upload gallery for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folio-gallery
+          path: docs/screenshots/folio
+      - name: Commit gallery to isolated capture branch
+        if: success()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screenshots/folio
+          git commit -m 'Capture English Folio gallery using synthetic profile'
+          git push origin HEAD:refs/heads/docs/folio-capture
