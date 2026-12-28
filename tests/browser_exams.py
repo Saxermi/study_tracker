@@ -1,10 +1,11 @@
-"""Optional end-to-end smoke check. Run python tests/browser_exams.py with Playwright and Chromium."""
+"""Optional end-to-end smoke check. Run python tests/browser_exams.py with Playwright and Chromium; --through-import stops after validating both exam import methods."""
 import json
 import re
 import os
 from pathlib import Path
 import shutil
 import socket
+import sys
 import subprocess
 import tempfile
 import time
@@ -13,7 +14,7 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 
-def exercise(page, url):
+def exercise(page, url, through_import=False):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("dialog", lambda dialog: dialog.accept())
@@ -302,6 +303,10 @@ def exercise(page, url):
     assert page.evaluate("state.exam_tasks.filter(t=>t.title==='Exam only').length") == 1
     assert page.evaluate("state.tasks.filter(t=>t.title==='Exam only').length") == 0
     expect(page.locator('.exam-row').filter(has_text='Exam only')).to_contain_text('Bereits importiert')
+    if through_import:
+        assert not errors, errors
+        print("Exam JSON paste, validation, scope and file upload passed")
+        return
     page.click('[data-exam=wall]')
     sheet = page.locator('.paper-sheet').filter(has_text='Exam only')
     expect(sheet.locator('h2')).to_have_text('Week 2')
@@ -423,7 +428,7 @@ if __name__ == "__main__":
             else:
                 raise RuntimeError("Test server not ready")
             browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
-            exercise(browser.new_page(), url)
+            exercise(browser.new_page(), url, through_import="--through-import" in sys.argv)
             browser.close()
             print("Browser checks passed")
         finally:

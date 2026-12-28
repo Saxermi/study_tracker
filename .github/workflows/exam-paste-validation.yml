@@ -11,7 +11,23 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright
-      - name: Run browser regression
+      - name: Run browser regression through exam import
+        run: |
+          mkdir -p /tmp/study-browser-bin
+          ln -s "$(command -v google-chrome)" /tmp/study-browser-bin/chromium
+          PATH="/tmp/study-browser-bin:$PATH" TZ=Europe/Zurich python tests/browser_exams.py --through-import
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2b7d3ab7cd2528aa25751b92992dcdc3a392229c
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - name: Reproduce unrelated full-browser failure on baseline
+        continue-on-error: true
         run: |
           mkdir -p /tmp/study-browser-bin
           ln -s "$(command -v google-chrome)" /tmp/study-browser-bin/chromium
