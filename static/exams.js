@@ -70,6 +70,58 @@
   }
 
   let repeated=new Set();
+  const intakeDrafts=new Map();
+  const intakeDraft=id=>{
+    if(!intakeDrafts.has(id))intakeDrafts.set(id,{text:'',error:'',pending:false});
+    return intakeDrafts.get(id);
+  };
+  // Both sources use the same parser, exam-scoped endpoint and result handling.
+  async function importExamTasks(exam_id,draft,readText,pasted){
+    if(draft.pending)return;
+    const epoch=accountEpoch;
+    draft.pending=true;draft.error='';
+    const updateControls=()=>{
+      if(epoch!==accountEpoch||selected!==exam_id)return;
+      const field=root.querySelector('#exam-paste-json');
+      const submit=root.querySelector('[data-exam="paste-import"]');
+      const file=root.querySelector('#exam-file');
+      const status=root.querySelector('#exam-paste-status');
+      if(field)field.readOnly=draft.pending;
+      if(submit)submit.disabled=draft.pending;
+      if(file)file.disabled=draft.pending;
+      if(status){
+        status.dataset.error=String(!!draft.error);
+        status.textContent=draft.error||(draft.pending?tr('Import läuft …','Importing…'):'');
+      }
+    };
+    updateControls();
+    try{
+      const raw=await readText();
+      if(epoch!==accountEpoch)return;
+      const payload=StudyImportWizard.parseTaskImport(raw);
+      const ids=new Set(payload.tasks.map(t=>t?.external_id?.trim?.()));
+      const known=(state.exam_tasks||[]).filter(t=>t.exam_id===exam_id&&ids.has(t.external_id));
+      const result=await send('import',{exam_id,payload});
+      if(epoch!==accountEpoch)return;
+      if(!result){
+        draft.error=tr('Import fehlgeschlagen. JSON bleibt erhalten.','Import failed. Pasted JSON was kept.');
+        return;
+      }
+      if(pasted)draft.text='';
+      draft.pending=false;
+      if(selected===exam_id){
+        repeated=new Set(known.map(t=>t.id));
+        filter=result.skipped?'all':'selected';query='';render();
+      }
+      toast(result.added+tr(' importiert, ',' imported, ')+result.skipped+tr(' übersprungen',' skipped'));
+    }catch(error){
+      draft.error=error.message;
+      if(epoch===accountEpoch)toast(error.message,true);
+    }finally{
+      draft.pending=false;
+      updateControls();
+    }
+  }
   function taskRow(t,item) {
     const id=t.id, included=item?.selected;
     const history=item?.attempts||[];
@@ -114,7 +166,7 @@
       <span class="eyebrow">${h(subject(e.subject_id)?.name)}${separator()}${dateLabel(e.deadline)}</span>
       <h2>${h(e.title)}</h2>
       <details><summary>${tr('Titel oder Datum ändern','Edit title or date')}</summary>${editor(e)}</details>
-      ${archived?'':ExamSpace.intake(e)}
+      ${archived?'':ExamSpace.intake(e,intakeDraft(e.id))}
       <p>${done} ${tr('geübt','practiced')}${separator()}${chosen.length-done} ${tr('verbleibend','remaining')}</p>
       <progress aria-label="${tr('Geübt','Practiced')}" value="${done}" max="${chosen.length||1}"></progress>
       <p>${tr('Ein Versuch zählt als geübt. Die ursprüngliche Aufgabe bleibt unverändert.','One attempt counts as practiced. The original task stays unchanged.')}</p>
@@ -142,7 +194,7 @@
     if(owner!==accountEpoch){
       root.replaceChildren();
       StudyWall.reset(user.id);
-      repeated.clear();
+      repeated.clear();intakeDrafts.clear();
       owner=accountEpoch;selected=null;archived=false;filter='all';source='self';query='';day=localDate(new Date());
     }
     const rows=visibleExams(state.exams||[],localDate(new Date()),archived);
@@ -175,6 +227,12 @@
   };
   root.addEventListener('input',event=>{
     if(event.target.id==='exam-search'){query=event.target.value;search()}
+    if(event.target.id==='exam-paste-json'&&selected){
+      const draft=intakeDraft(selected);
+      draft.text=event.target.value;draft.error='';
+      const status=root.querySelector('#exam-paste-status');
+      status.textContent='';status.dataset.error='false';
+    }
   });
   root.addEventListener('change',async event=>{
     const {id,value}=event.target;
@@ -182,18 +240,10 @@
       const file=event.target.files[0];
       if(!file)return;
       const exam_id=selected;
-      try{
+      await importExamTasks(exam_id,intakeDraft(exam_id),async()=>{
         if(file.size>8*1024*1024)throw Error(tr('Datei zu groß','File too large'));
-        const payload=StudyImportWizard.parseTaskImport(await file.text());
-        const ids=new Set(payload.tasks.map(t=>t?.external_id?.trim?.()));
-        const known=(state.exam_tasks||[]).filter(t=>t.exam_id===exam_id&&ids.has(t.external_id));
-        const result=await send('import',{exam_id,payload});
-        if(result){
-          repeated=new Set(known.map(t=>t.id));
-          filter=result.skipped?'all':'selected';query='';render();
-          toast(result.added+tr(' importiert, ',' imported, ')+result.skipped+tr(' übersprungen',' skipped'));
-        }
-      }catch(error){toast(error.message,true)}
+        return file.text();
+      },false);
       event.target.value='';
       return;
     }
@@ -226,6 +276,12 @@
     const b=event.target.closest('[data-exam]');
     if(!b)return;
     const {exam:action,id}=b.dataset;
+    if(action==='paste-import'){
+      const exam_id=selected;
+      const draft=intakeDraft(exam_id);
+      draft.text=root.querySelector('#exam-paste-json').value;
+      return importExamTasks(exam_id,draft,()=>draft.text,true);
+    }
     if(action==='copy-import'){
       const field=root.querySelector('#exam-prompt');
       try{

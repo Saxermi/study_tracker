@@ -256,14 +256,51 @@ def exercise(page, url):
     page.click('[data-exam=pick]')  # first active exam
     exam_payload = dict(format='studytracker.tasks.v1', batch_id='demo',
                         tasks=[dict(external_id='one', title='Exam only', subject_id='mathe', source_week='Week 2')])
-    for _ in range(2):
-        page.click('.exam-intake summary')
-        expect(page.locator('#exam-prompt')).to_have_value(re.compile('source_week'))
+    page.click('.exam-intake summary')
+    expect(page.locator('#exam-prompt')).to_have_value(re.compile('source_week'))
+    paste = page.locator('#exam-paste-json')
+    submit = page.locator('[data-exam=paste-import]')
+    # Invalid JSON must remain editable and switching exams must not mix drafts.
+    paste.fill('not JSON')
+    submit.click()
+    expect(page.locator('#exam-paste-status')).to_have_attribute('data-error','true')
+    expect(paste).to_have_value('not JSON')
+    page.locator('[data-exam=pick]').nth(1).click()
+    page.click('.exam-intake summary')
+    expect(paste).to_have_value('')
+    page.locator('[data-exam=pick]').first.click()
+    expect(paste).to_have_value('not JSON')
+    expect(paste).to_be_visible()
+    # Valid JSON but wrong exam subject must be rejected by the server.
+    wrong = json.dumps(dict(exam_payload, tasks=[dict(external_id='bad', title='Wrong subject', subject_id='info')]))
+    paste.fill(wrong)
+    with page.expect_response(lambda r: r.url.endswith('/api/exams')) as response:
+        submit.click()
+    assert not response.value.ok
+    expect(paste).to_have_value(wrong)
+    expect(page.locator('#exam-paste-status')).to_have_attribute('data-error','true')
+    expect(page.locator('.exam-row').filter(has_text='Wrong subject')).to_have_count(0)
+    # Raw JSON and a whole Markdown fence use the same exam import path.
+    for index, raw in enumerate((json.dumps(exam_payload), '\x60\x60\x60json\n'+json.dumps(exam_payload)+'\n\x60\x60\x60')):
+        if index:
+            page.click('.exam-intake summary')
+        paste.fill(raw)
         with page.expect_response(lambda r: r.url.endswith('/api/exams')) as response:
-            page.set_input_files('#exam-file', dict(name='exam.json', mimeType='application/json',
-                                                    buffer=json.dumps(exam_payload).encode()))
+            submit.click()
         assert response.value.ok
+        assert response.value.json()['added'] == (1 if index == 0 else 0)
+        assert response.value.json()['skipped'] == index
+        expect(paste).to_have_value('')
         expect(page.locator('.exam-row').filter(has_text='Exam only')).to_have_count(1)
+    # File upload is still available and shares duplicate detection.
+    page.click('.exam-intake summary')
+    with page.expect_response(lambda r: r.url.endswith('/api/exams')) as response:
+        page.set_input_files('#exam-file', dict(name='exam.json', mimeType='application/json',
+                                                buffer=json.dumps(exam_payload).encode()))
+    assert response.value.ok and response.value.json()['skipped'] == 1
+    expect(page.locator('.exam-row').filter(has_text='Exam only')).to_have_count(1)
+    assert page.evaluate("state.exam_tasks.filter(t=>t.title==='Exam only').length") == 1
+    assert page.evaluate("state.tasks.filter(t=>t.title==='Exam only').length") == 0
     expect(page.locator('.exam-row').filter(has_text='Exam only')).to_contain_text('Bereits importiert')
     page.click('[data-exam=wall]')
     sheet = page.locator('.paper-sheet').filter(has_text='Exam only')
