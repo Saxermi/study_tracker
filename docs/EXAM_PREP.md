@@ -1,0 +1,96 @@
+# Exam preparation: a practical guide
+
+[Back to the README](../README.md) · [Download the synthetic demo backup](../examples/studytracker-demo.json) · [Example exam-task import](../examples/exam-task-import.json)
+
+## The two workspaces
+
+Semester mode manages ordinary lectures, coursework, assignments, subtasks and focus time. Exam mode is a separate revision workspace using the same subjects. Turn on **Exam mode** next to the language button. Overview, Today, Week, Kanban, Accomplishments, Insights and Study history now reflect exam preparation. Turn it off to return to the semester. The dedicated **Exam prep** page is accessible in both modes.
+
+| Action | Semester mode | Exam mode |
+| --- | --- | --- |
+| Finish exercise | Update the ordinary task and parent status | Record a separate practice attempt; do not change original completion |
+| Import PDF-derived tasks | Kanban/Settings import or inbox | Exam prep → Import or practice again |
+| Today's work | Today pins and optional Top 3 | The dated study-wall note |
+| Record time | Semester focus time | Exam focus time |
+| See cumulative time | Insights → Include exam time | Insights → Include semester time |
+
+A timer retains the mode it started in. The mode does not move or delete your tasks. Both modes are saved in a full profile backup. The mode switch itself is a browser preference, so enable it again on another browser if needed.
+
+## 1. Define an exam or deadline
+
+Open **Exam prep** and expand the exam/deadline form. Select the course, enter a name and set the date. Add one exam per course, or multiple deadlines when appropriate. A deadline can also represent a project. Dates are local calendar dates, not automatic study schedules. After the deadline, the exam moves to **Archive**; edit the date there if you need to bring it back.
+
+## 2. Build your practice list
+
+For each exam:
+
+- **All / Open:** select relevant unfinished coursework.
+- **Solved:** choose completed assignments, including archived tasks, and select **Practice again**.
+- **Import or practice again:** import new exam-specific tasks, or repeat all previously solved tasks or one source sheet in one operation.
+- **Selected:** review the resulting practice list. Deselecting an exercise preserves its past attempts.
+
+Importing exam tasks does not add them to the ordinary semester Kanban. Use a single-subject JSON file, copied from the generated GPT prompt if useful. Keep original exercise numbering and provide `source_week` only when the source states a week or sheet. The app suggests matches for same-subject titles or exercise numbers, but a match is not proof of identity. A genuinely new attempt remains possible; matching import IDs are the mechanism that prevents accidental duplicate imports.
+
+![Exam import, cropped to the import panel and matching hints](screenshots/current/exam-import.png)
+
+*An earlier synthetic test fixture illustrating the current import panel. The user can still practise an exercise previously solved in the semester.*
+
+### Try the demo import
+
+Restore the synthetic demo backup in an isolated instance. Under **Exam prep**, select Numerical Methods exam, expand **Import or practice again**, and upload [exam-task-import.json](../examples/exam-task-import.json). It contains three tasks: an example with the same title as an existing solved exercise, an explicitly labelled Week 5 exercise and one without week information. It targets the demo's `math` subject ID. For another account, use that account's generated import prompt instead. Reimport the same file to verify duplicate prevention.
+
+## 3. The study wall
+
+![Colour-coded study wall with a daily note and reopened task](screenshots/current/study-wall.png)
+
+Use **All subjects** to see the papers for every active exam together. Each subject is colour coded. The groups reflect explicit source weeks/sheets; use **Assign weeks** to override a group or return it to its source label. Unlabelled tasks appear under Unassigned. Main exercises count once, even if they have linked parts.
+
+1. Select **Fit all** to see the wall at once, or use the zoom slider, minus/plus and sheet title to zoom in.
+2. Click **Select exercises**. Click rows in any order and mix subjects as you like. No automatic scheduling happens and nothing is saved until you choose **Save selection**.
+3. Choose **Today**, **Tomorrow** or another date, then save once. The ordered day note is your working shortlist. Cancel discards the unsaved draft.
+4. Use the arrows to rearrange the note or the minus button to remove an exercise from that day's note. Removing it does not delete the exercise. **Surprise me** suggests a task but adds nothing until you select it.
+5. Mark an exercise as practised by clicking its title. A green highlight appears on the wall and day note; an unrated exam attempt is recorded. A repeat makes it open again while retaining prior attempts.
+
+![A completed practice attempt highlighted on both paper notes](screenshots/current/study-wall-practiced.png)
+
+![Source-week groups and an unassigned exercise](screenshots/current/source-week-wall.png)
+
+## 4. Work, review and repeat
+
+**Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Save the session when done; use the separate practice/attempt controls to record completion. A practice attempt is not the same as a correct answer.
+
+Use **Log attempt** in the exercise list to record a self-assessment or paste structured GPT feedback. You can enter one or both. **Errors & help** shows the latest available assessment for each source, including partial/incorrect outcomes, primary issues, skill gaps or substantial help. A rating is optional; an unrated attempt does not erase earlier evidence.
+
+![Exam Kanban with open, today and practised lanes](screenshots/current/exam-kanban.png)
+
+## 5. Allocate time without overplanning
+
+In Exam prep, expand **My time**. Choose a date and set an optional daily capacity (minutes) and weekly subject budget (hours). Save each field separately. Clear it to remove a limit. This changes the manual budget, not the exam date or task order. The weekly budget is shared with the ordinary weekly planner. The exam Week view shows the notes already chosen for each date.
+
+Use **Progress** on the wall or **Accomplishments** to see overall and per-subject practice counts. One selected main exercise counts once, not once per subpart. Retrying a task reduces the current practised count without discarding its assessment history.
+
+![Progress view by exam](screenshots/current/exam-accomplishments.png)
+
+In **Insights**, use the subject-hours range selector (All time, This week, Today). In exam mode totals show exam time by default. Check **Include semester time** to see combined totals. In semester mode the equivalent control is **Include exam time**. Older unlabelled sessions count as semester time. Breaks are excluded.
+
+![Combined semester and exam focus time](screenshots/current/combined-hours.png)
+
+## Suggested routine
+
+- **Before the exam period:** set dates, select unfinished and previously solved tasks, add mock-exam exercises. Organise papers by their actual source weeks.
+- **Evening or morning:** choose a manageable mix of exercises in the wall's selection mode. Save the note for the day you intend to study.
+- **While studying:** run focus time where helpful, mark practice, rate difficult attempts and add free study sessions if necessary.
+- **After studying:** reopen exercises you want to revisit, glance at the progress and hour summaries, and choose tomorrow's note only if it helps.
+- **After the exam:** return to semester mode. The exam will archive after its date; its history remains available.
+
+These tools are optional. The wall is intended to make practice visible, not to predict an exam grade or impose a backward schedule.
+
+## Appearance
+
+**Settings → Design** offers **Folio (default)**, **Modern**, and **Legacy**. Legacy keeps the original layout for users who prefer it; the same exam-mode switch and study data remain available. Language and light/dark mode are independent of the layout. The app runs in a browser and supports narrower screens, not a native phone app.
+
+![Exam Today on a narrow simulated mobile viewport](screenshots/current/exam-mobile.png)
+
+## Documentation and privacy
+
+The screenshots are actual Chromium captures of the PR #25 exam workspace and its source-week enhancement using synthetic test profiles (27 December 2026). The downloadable demo uses a different fictional profile, so labels, dates and numbers will differ. The app's complete backup contains both workspaces and attempt history, but **restore replaces the signed-in profile**. Avoid restoring the sample into a real profile. See the [safe demo setup](../README.md#try-the-demo-without-touching-your-data), [task import guide](IMPORT.md) and [exercise review documentation](EXERCISE_REVIEW.md).

@@ -1,0 +1,1588 @@
+{
+  "app": "StudyTracker",
+  "version": 2,
+  "exported_at": "2026-12-28T08:50:06+00:00",
+  "data": {
+    "version": 2,
+    "subjects": [
+      {
+        "id": "math",
+        "name": "Numerical Methods",
+        "color": "#5478C8",
+        "weekly_goal_minutes": 420,
+        "semester_id": "demo-term",
+        "archived": false
+      },
+      {
+        "id": "cs",
+        "name": "Software Engineering",
+        "color": "#D78151",
+        "weekly_goal_minutes": 300,
+        "semester_id": "demo-term",
+        "archived": false
+      },
+      {
+        "id": "physics",
+        "name": "Computational Physics",
+        "color": "#399780",
+        "weekly_goal_minutes": 360,
+        "semester_id": "demo-term",
+        "archived": false
+      }
+    ],
+    "semesters": [
+      {
+        "id": "demo-term",
+        "name": "Demo semester"
+      }
+    ],
+    "tags": [
+      {
+        "id": "uebungen",
+        "name": "Exercises",
+        "color": "#7065EF"
+      },
+      {
+        "id": "lesen",
+        "name": "Reading",
+        "color": "#1AA59A"
+      },
+      {
+        "id": "wiederholen",
+        "name": "Revision",
+        "color": "#F4A35D"
+      },
+      {
+        "id": "pruefung",
+        "name": "Exam prep",
+        "color": "#CE6A98"
+      },
+      {
+        "id": "vorlesung",
+        "name": "Lectures",
+        "color": "#488FDD"
+      },
+      {
+        "id": "videos",
+        "name": "Videos",
+        "color": "#9A78D5"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "demo-math-1",
+        "source_week": "Week 3",
+        "title": "1. Interpolation",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 30,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-03",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-math-2",
+        "source_week": "Week 3",
+        "title": "2. Quadrature",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 35,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-03",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": {
+          "difficulty": 3,
+          "help_total": 3,
+          "help_chatgpt": null,
+          "outcome": "partial",
+          "issue": "approach",
+          "issues": [
+            "approach"
+          ],
+          "strength": null,
+          "weakness": "Choosing the method",
+          "skill_gap": null,
+          "next_action": "Explain the assumptions first",
+          "chatgpt_interventions": null
+        },
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-math-3",
+        "source_week": "Week 3",
+        "title": "3. Newton iteration",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 40,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-03",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-math-4",
+        "source_week": "Week 4",
+        "title": "4. Linear systems",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 45,
+        "parent_id": null,
+        "status": "doing",
+        "priority": "high",
+        "due_date": "2027-01-03",
+        "planned_for": "2026-12-28",
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-math-5",
+        "source_week": "Week 4",
+        "title": "5. Error bounds",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 50,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-03",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-math-6",
+        "source_week": "Week 4",
+        "title": "6. Stability",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 55,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-03",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "941f0f92496543e6aa301013a63b5ede",
+        "exam_id": "demo-exam-math",
+        "source_week": "Mock exam",
+        "title": "Mock exam: mixed practice",
+        "description": "",
+        "subject_id": "math",
+        "planned_minutes": 60,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": null,
+        "planned_for": null,
+        "tags": [],
+        "next_action": "",
+        "resume_note": "",
+        "external_id": "mock-math",
+        "created_at": "2026-12-28T08:50:06+00:00",
+        "updated_at": "2026-12-28T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-1",
+        "source_week": "Week 3",
+        "title": "1. State models",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 30,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-04",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-2",
+        "source_week": "Week 3",
+        "title": "2. Unit testing",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 35,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-04",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": {
+          "difficulty": 3,
+          "help_total": 3,
+          "help_chatgpt": null,
+          "outcome": "partial",
+          "issue": "approach",
+          "issues": [
+            "approach"
+          ],
+          "strength": null,
+          "weakness": "Choosing the method",
+          "skill_gap": null,
+          "next_action": "Explain the assumptions first",
+          "chatgpt_interventions": null
+        },
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-3",
+        "source_week": "Week 3",
+        "title": "3. Interfaces",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 40,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-04",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-4",
+        "source_week": "Week 4",
+        "title": "4. Invariants",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 45,
+        "parent_id": null,
+        "status": "doing",
+        "priority": "high",
+        "due_date": "2027-01-04",
+        "planned_for": "2026-12-28",
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-5",
+        "source_week": "Week 4",
+        "title": "5. Code review",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 50,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-04",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-cs-6",
+        "source_week": "Week 4",
+        "title": "6. Regression tests",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 55,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-04",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "29e02e927f8c4f7e97406c82286560c4",
+        "exam_id": "demo-exam-cs",
+        "source_week": "Mock exam",
+        "title": "Mock exam: mixed practice",
+        "description": "",
+        "subject_id": "cs",
+        "planned_minutes": 60,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": null,
+        "planned_for": null,
+        "tags": [],
+        "next_action": "",
+        "resume_note": "",
+        "external_id": "mock-cs",
+        "created_at": "2026-12-28T08:50:06+00:00",
+        "updated_at": "2026-12-28T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-1",
+        "source_week": "Week 3",
+        "title": "1. Particle motion",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 30,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-05",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-2",
+        "source_week": "Week 3",
+        "title": "2. Monte Carlo",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 35,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-05",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": {
+          "difficulty": 3,
+          "help_total": 3,
+          "help_chatgpt": null,
+          "outcome": "partial",
+          "issue": "approach",
+          "issues": [
+            "approach"
+          ],
+          "strength": null,
+          "weakness": "Choosing the method",
+          "skill_gap": null,
+          "next_action": "Explain the assumptions first",
+          "chatgpt_interventions": null
+        },
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-3",
+        "source_week": "Week 3",
+        "title": "3. Time integration",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 40,
+        "parent_id": null,
+        "status": "done",
+        "priority": "normal",
+        "due_date": "2027-01-05",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": "2026-12-27T07:50:06+00:00",
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-4",
+        "source_week": "Week 4",
+        "title": "4. Diffusion",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 45,
+        "parent_id": null,
+        "status": "doing",
+        "priority": "high",
+        "due_date": "2027-01-05",
+        "planned_for": "2026-12-28",
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-5",
+        "source_week": "Week 4",
+        "title": "5. Energy conservation",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 50,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-05",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "demo-physics-6",
+        "source_week": "Week 4",
+        "title": "6. Boundary conditions",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 55,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": "2027-01-05",
+        "planned_for": null,
+        "tags": [
+          "uebungen"
+        ],
+        "next_action": "Write down the key assumptions",
+        "resume_note": "",
+        "external_id": null,
+        "created_at": "2026-12-13T08:50:06+00:00",
+        "updated_at": "2026-12-27T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      },
+      {
+        "id": "b4d90d2454ad461e93ab0c94244f0862",
+        "exam_id": "demo-exam-physics",
+        "source_week": "Mock exam",
+        "title": "Mock exam: mixed practice",
+        "description": "",
+        "subject_id": "physics",
+        "planned_minutes": 60,
+        "parent_id": null,
+        "status": "todo",
+        "priority": "normal",
+        "due_date": null,
+        "planned_for": null,
+        "tags": [],
+        "next_action": "",
+        "resume_note": "",
+        "external_id": "mock-physics",
+        "created_at": "2026-12-28T08:50:06+00:00",
+        "updated_at": "2026-12-28T08:50:06+00:00",
+        "completed_at": null,
+        "exercise_review": null,
+        "exercise_review_gpt": null
+      }
+    ],
+    "sessions": [
+      {
+        "id": "demo-session-math-0",
+        "exam_time": true,
+        "subject_id": "math",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Interpolation",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-28T06:50:06+00:00",
+        "ended_at": "2026-12-28T07:25:06+00:00",
+        "duration_seconds": 2100,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-28T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-1",
+        "exam_time": true,
+        "subject_id": "math",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Quadrature",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-27T06:50:06+00:00",
+        "ended_at": "2026-12-27T07:38:06+00:00",
+        "duration_seconds": 2880,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-27T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-2",
+        "exam_time": true,
+        "subject_id": "math",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Newton iteration",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-26T06:50:06+00:00",
+        "ended_at": "2026-12-26T07:51:06+00:00",
+        "duration_seconds": 3660,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-26T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-3",
+        "exam_time": true,
+        "subject_id": "math",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Linear systems",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-25T06:50:06+00:00",
+        "ended_at": "2026-12-25T08:04:06+00:00",
+        "duration_seconds": 4440,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-25T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-4",
+        "exam_time": false,
+        "subject_id": "math",
+        "task_id": "demo-math-5",
+        "category_tag_id": "uebungen",
+        "title": "Error bounds",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-24T06:50:06+00:00",
+        "ended_at": "2026-12-24T07:32:06+00:00",
+        "duration_seconds": 2520,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-24T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-5",
+        "exam_time": false,
+        "subject_id": "math",
+        "task_id": "demo-math-6",
+        "category_tag_id": "uebungen",
+        "title": "Stability",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-23T06:50:06+00:00",
+        "ended_at": "2026-12-23T07:45:06+00:00",
+        "duration_seconds": 3300,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-23T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-6",
+        "exam_time": false,
+        "subject_id": "math",
+        "task_id": "demo-math-1",
+        "category_tag_id": "uebungen",
+        "title": "Interpolation",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-22T06:50:06+00:00",
+        "ended_at": "2026-12-22T07:58:06+00:00",
+        "duration_seconds": 4080,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-22T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-7",
+        "exam_time": false,
+        "subject_id": "math",
+        "task_id": "demo-math-2",
+        "category_tag_id": "uebungen",
+        "title": "Quadrature",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-21T06:50:06+00:00",
+        "ended_at": "2026-12-21T07:26:06+00:00",
+        "duration_seconds": 2160,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-21T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-math-8",
+        "exam_time": false,
+        "subject_id": "math",
+        "task_id": "demo-math-3",
+        "category_tag_id": "uebungen",
+        "title": "Newton iteration",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-20T06:50:06+00:00",
+        "ended_at": "2026-12-20T07:39:06+00:00",
+        "duration_seconds": 2940,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-20T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-0",
+        "exam_time": true,
+        "subject_id": "cs",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "State models",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-28T04:50:06+00:00",
+        "ended_at": "2026-12-28T05:38:06+00:00",
+        "duration_seconds": 2880,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-28T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-1",
+        "exam_time": true,
+        "subject_id": "cs",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Unit testing",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-27T04:50:06+00:00",
+        "ended_at": "2026-12-27T05:51:06+00:00",
+        "duration_seconds": 3660,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-27T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-2",
+        "exam_time": true,
+        "subject_id": "cs",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Interfaces",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-26T04:50:06+00:00",
+        "ended_at": "2026-12-26T06:04:06+00:00",
+        "duration_seconds": 4440,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-26T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-3",
+        "exam_time": true,
+        "subject_id": "cs",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Invariants",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-25T04:50:06+00:00",
+        "ended_at": "2026-12-25T05:32:06+00:00",
+        "duration_seconds": 2520,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-25T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-4",
+        "exam_time": false,
+        "subject_id": "cs",
+        "task_id": "demo-cs-5",
+        "category_tag_id": "uebungen",
+        "title": "Code review",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-24T04:50:06+00:00",
+        "ended_at": "2026-12-24T05:45:06+00:00",
+        "duration_seconds": 3300,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-24T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-5",
+        "exam_time": false,
+        "subject_id": "cs",
+        "task_id": "demo-cs-6",
+        "category_tag_id": "uebungen",
+        "title": "Regression tests",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-23T04:50:06+00:00",
+        "ended_at": "2026-12-23T05:58:06+00:00",
+        "duration_seconds": 4080,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-23T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-6",
+        "exam_time": false,
+        "subject_id": "cs",
+        "task_id": "demo-cs-1",
+        "category_tag_id": "uebungen",
+        "title": "State models",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-22T04:50:06+00:00",
+        "ended_at": "2026-12-22T05:26:06+00:00",
+        "duration_seconds": 2160,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-22T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-7",
+        "exam_time": false,
+        "subject_id": "cs",
+        "task_id": "demo-cs-2",
+        "category_tag_id": "uebungen",
+        "title": "Unit testing",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-21T04:50:06+00:00",
+        "ended_at": "2026-12-21T05:39:06+00:00",
+        "duration_seconds": 2940,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-21T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-cs-8",
+        "exam_time": false,
+        "subject_id": "cs",
+        "task_id": "demo-cs-3",
+        "category_tag_id": "uebungen",
+        "title": "Interfaces",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-20T04:50:06+00:00",
+        "ended_at": "2026-12-20T05:52:06+00:00",
+        "duration_seconds": 3720,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-20T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-0",
+        "exam_time": true,
+        "subject_id": "physics",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Particle motion",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-28T02:50:06+00:00",
+        "ended_at": "2026-12-28T03:51:06+00:00",
+        "duration_seconds": 3660,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-28T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-1",
+        "exam_time": true,
+        "subject_id": "physics",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Monte Carlo",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-27T02:50:06+00:00",
+        "ended_at": "2026-12-27T04:04:06+00:00",
+        "duration_seconds": 4440,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-27T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-2",
+        "exam_time": true,
+        "subject_id": "physics",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Time integration",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-26T02:50:06+00:00",
+        "ended_at": "2026-12-26T03:32:06+00:00",
+        "duration_seconds": 2520,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-26T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-3",
+        "exam_time": true,
+        "subject_id": "physics",
+        "task_id": null,
+        "category_tag_id": "wiederholen",
+        "title": "Diffusion",
+        "notes": "",
+        "tags": [
+          "wiederholen"
+        ],
+        "started_at": "2026-12-25T02:50:06+00:00",
+        "ended_at": "2026-12-25T03:45:06+00:00",
+        "duration_seconds": 3300,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-25T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-4",
+        "exam_time": false,
+        "subject_id": "physics",
+        "task_id": "demo-physics-5",
+        "category_tag_id": "uebungen",
+        "title": "Energy conservation",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-24T02:50:06+00:00",
+        "ended_at": "2026-12-24T03:58:06+00:00",
+        "duration_seconds": 4080,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-24T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-5",
+        "exam_time": false,
+        "subject_id": "physics",
+        "task_id": "demo-physics-6",
+        "category_tag_id": "uebungen",
+        "title": "Boundary conditions",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-23T02:50:06+00:00",
+        "ended_at": "2026-12-23T03:26:06+00:00",
+        "duration_seconds": 2160,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-23T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-6",
+        "exam_time": false,
+        "subject_id": "physics",
+        "task_id": "demo-physics-1",
+        "category_tag_id": "uebungen",
+        "title": "Particle motion",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-22T02:50:06+00:00",
+        "ended_at": "2026-12-22T03:39:06+00:00",
+        "duration_seconds": 2940,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-22T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-7",
+        "exam_time": false,
+        "subject_id": "physics",
+        "task_id": "demo-physics-2",
+        "category_tag_id": "uebungen",
+        "title": "Monte Carlo",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-21T02:50:06+00:00",
+        "ended_at": "2026-12-21T03:52:06+00:00",
+        "duration_seconds": 3720,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-21T08:50:06+00:00"
+      },
+      {
+        "id": "demo-session-physics-8",
+        "exam_time": false,
+        "subject_id": "physics",
+        "task_id": "demo-physics-3",
+        "category_tag_id": "uebungen",
+        "title": "Time integration",
+        "notes": "",
+        "tags": [
+          "uebungen"
+        ],
+        "started_at": "2026-12-20T02:50:06+00:00",
+        "ended_at": "2026-12-20T04:05:06+00:00",
+        "duration_seconds": 4500,
+        "break_seconds": 0,
+        "breaks": [],
+        "focus_intervals": [],
+        "source": "manual",
+        "created_at": "2026-12-20T08:50:06+00:00"
+      }
+    ],
+    "active_timer": null,
+    "settings": {
+      "weekly_goal_minutes": 1080,
+      "focus_mode_enabled": true,
+      "v4_default_categories_initialized": true
+    },
+    "productivity": {
+      "daily_plans": {
+        "2026-12-28": {
+          "priority_ids": [
+            "demo-math-4",
+            "demo-cs-4",
+            "demo-physics-4"
+          ],
+          "capacity_minutes": 180
+        }
+      },
+      "weekly_reviews": {},
+      "weekly_plans": {
+        "2026-12-28": {
+          "days": {
+            "2026-12-28": [
+              "demo-math-4",
+              "demo-cs-4",
+              "demo-physics-4"
+            ]
+          },
+          "outcome_ids": [
+            "demo-math-4",
+            "demo-cs-4",
+            "demo-physics-4"
+          ],
+          "subject_minutes": {
+            "math": 420,
+            "cs": 300,
+            "physics": 360
+          }
+        }
+      },
+      "lectures": []
+    },
+    "imports": [
+      {
+        "exam_id": "demo-exam-math",
+        "batch_id": "demo-mock-math",
+        "at": "2026-12-28T08:50:06+00:00",
+        "added": 1,
+        "skipped": 0
+      },
+      {
+        "exam_id": "demo-exam-cs",
+        "batch_id": "demo-mock-cs",
+        "at": "2026-12-28T08:50:06+00:00",
+        "added": 1,
+        "skipped": 0
+      },
+      {
+        "exam_id": "demo-exam-physics",
+        "batch_id": "demo-mock-physics",
+        "at": "2026-12-28T08:50:06+00:00",
+        "added": 1,
+        "skipped": 0
+      }
+    ],
+    "exams": [
+      {
+        "title": "Numerical Methods exam",
+        "subject_id": "math",
+        "deadline": "2027-01-20",
+        "id": "demo-exam-math",
+        "items": [
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-math-1",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-math-2",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 3,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "partial",
+                  "issue": "approach",
+                  "issues": [
+                    "approach"
+                  ],
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-math-3",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-math-4",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-math-5",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-math-6",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "941f0f92496543e6aa301013a63b5ede",
+            "attempts": []
+          }
+        ],
+        "wall": {
+          "groups": {},
+          "days": {
+            "2026-12-28": [
+              "demo-math-1",
+              "demo-math-4"
+            ]
+          }
+        }
+      },
+      {
+        "title": "Software Engineering exam",
+        "subject_id": "cs",
+        "deadline": "2027-01-27",
+        "id": "demo-exam-cs",
+        "items": [
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-cs-1",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-cs-2",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 3,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "partial",
+                  "issue": "approach",
+                  "issues": [
+                    "approach"
+                  ],
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-cs-3",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-cs-4",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-cs-5",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-cs-6",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "29e02e927f8c4f7e97406c82286560c4",
+            "attempts": []
+          }
+        ],
+        "wall": {
+          "groups": {},
+          "days": {
+            "2026-12-28": [
+              "demo-cs-4"
+            ]
+          }
+        }
+      },
+      {
+        "title": "Computational Physics exam",
+        "subject_id": "physics",
+        "deadline": "2027-02-03",
+        "id": "demo-exam-physics",
+        "items": [
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-physics-1",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-physics-2",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 3,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "partial",
+                  "issue": "approach",
+                  "issues": [
+                    "approach"
+                  ],
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": true,
+            "task_id": "demo-physics-3",
+            "attempts": [
+              {
+                "at": "2026-12-28T08:50:06+00:00",
+                "self": {
+                  "difficulty": 2,
+                  "help_total": null,
+                  "help_chatgpt": null,
+                  "outcome": "correct",
+                  "issue": null,
+                  "issues": null,
+                  "strength": null,
+                  "weakness": null,
+                  "skill_gap": null,
+                  "next_action": null,
+                  "chatgpt_interventions": null
+                },
+                "gpt": null
+              }
+            ]
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-physics-4",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-physics-5",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "demo-physics-6",
+            "attempts": []
+          },
+          {
+            "selected": true,
+            "done": false,
+            "task_id": "b4d90d2454ad461e93ab0c94244f0862",
+            "attempts": []
+          }
+        ],
+        "wall": {
+          "groups": {},
+          "days": {
+            "2026-12-28": [
+              "demo-physics-4"
+            ]
+          }
+        }
+      }
+    ],
+    "wall_order": {
+      "2026-12-28": [
+        [
+          "demo-exam-math",
+          "demo-math-1"
+        ],
+        [
+          "demo-exam-math",
+          "demo-math-4"
+        ],
+        [
+          "demo-exam-cs",
+          "demo-cs-4"
+        ],
+        [
+          "demo-exam-physics",
+          "demo-physics-4"
+        ]
+      ]
+    }
+  }
+}

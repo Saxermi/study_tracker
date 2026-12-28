@@ -1,0 +1,27 @@
+{
+  "format": "studytracker.tasks.v1",
+  "batch_id": "demo-exam-extra-practice",
+  "tasks": [
+    {
+      "external_id": "demo-extra-01",
+      "subject_id": "math",
+      "title": "1. Interpolation",
+      "source_week": "Week 3",
+      "planned_minutes": 30,
+      "description": "Repeat an exercise from the semester."
+    },
+    {
+      "external_id": "demo-extra-02",
+      "subject_id": "math",
+      "title": "7. Compare Newton and bisection",
+      "source_week": "Week 5",
+      "planned_minutes": 40
+    },
+    {
+      "external_id": "demo-extra-03",
+      "subject_id": "math",
+      "title": "8. Mixed practice",
+      "planned_minutes": 50
+    }
+  ]
+}

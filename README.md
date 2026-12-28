@@ -1,16 +1,26 @@
 # StudyTracker
 
-**Plan your studies, focus on one task at a time, and understand where your study time goes.**
+**A local-first workspace for the semester and exam season.**
 
 StudyTracker is a free, local-first study planner and time tracker for Ubuntu/Linux. Organize courses, break assignments into independently trackable exercises, plan your day and week, record real focus time and reflect on what you learned — all in one browser-based workspace.
 
 No subscription, database server or Python packages required. Your study records stay in local JSON files, optionally in your private Polybox or Nextcloud folder.
 
-[Deutsch](README.de.md) · [Quick start](#quick-start) · [Features](#features-at-a-glance) · [AI workflows](#ai-assisted-workflows) · [Data and privacy](#data-and-privacy) · [Documentation](#documentation)
+[Deutsch](README.de.md) · [Quick start](#quick-start) · [Try the demo](#try-the-demo-without-touching-your-data) · [Exam mode](#exam-mode) · [Study workflows](#1-organize-assignments-and-courses) · [Data & privacy](#data-and-privacy) · [Documentation](#documentation)
 
-![StudyTracker dashboard in English dark mode, showing focus timer, weekly progress and study charts](docs/screenshots/11-Timer-Dark.png)
+![StudyTracker Folio exam overview, with a daily practice note and per-exam progress](docs/screenshots/current/exam-overview.png)
 
-*Overview with an active timer, weekly progress and subject breakdown. The screenshots in this README are existing demonstration captures with primarily English interface labels; they show earlier releases, and some sample task names or untranslated strings are German. The descriptions below cover the current main-branch features, including newer views not pictured.*
+*Folio layout, exam mode enabled. Actual application screenshot from a synthetic test profile. The new exam workspace is separate from the ordinary semester planner.*
+
+### Two ways to study
+
+| Semester | Exam season |
+| --- | --- |
+| Plan courses, assignments, lectures and focus time. | Build a revision list from old and new exercises, track practice and repeat difficult problems. |
+| Kanban, Today, Week and Insights help organise coursework. | Study wall, daily notes and exam-focused views help choose what to practise. |
+| Original task status and assessments stay intact. | Separate attempts retain their own history. |
+
+No account on an external service is needed. English/German, light/dark themes, and three layouts (Folio, Modern, Legacy) are included. Optional AI prompts work through copy/paste and JSON; the app itself does not call an AI service.
 
 ## Quick start
 
@@ -43,6 +53,67 @@ Optional launch settings:
 STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
 ```
 
+## Try the demo without touching your data
+
+**[Download the ready-to-import demo JSON](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json)** (or open the [file in GitHub](examples/studytracker-demo.json)).
+
+The fictional profile includes three courses, 21 tasks (including exam-only practice), three upcoming exams, 27 recorded study sessions, assessments, weekly budgets, and a populated daily note. No personal records or credentials are included.
+
+> **Important:** restoring a JSON backup replaces the signed-in profile, not just its tasks. Run the example in a separate instance, or a separate test account. Never restore it over study data you want to keep.
+
+From the cloned repository, create a fresh temporary directory for the demo:
+
+```bash
+DEMO_DIR="$(mktemp -d)"
+STUDYTRACKER_DATA_DIR="$DEMO_DIR/data" \
+STUDYTRACKER_BACKUP_DIR="$DEMO_DIR/backups" \
+./start.sh --no-browser --port 8766
+```
+
+1. Open [http://127.0.0.1:8766](http://127.0.0.1:8766). Create a **new local demo account** (choose your own password).
+2. Open **Settings → Import → Restore backup** and select `examples/studytracker-demo.json` or the downloaded file. Confirm replacement of this empty demo profile.
+3. Switch language to English if desired, then explore Overview, Week, Kanban and Insights.
+4. Enable **Exam mode** beside the language button. Open **Exam prep → Study wall**, press **Fit all**, select exercises, choose Today or Tomorrow, and save the selection.
+5. Mark a task as practised, reopen it, and look at **Accomplishments** and **Insights**. Toggle back to semester mode to see the original coursework preserved.
+
+The download is a dated snapshot. If the example dates have passed, generate a fresh copy relative to today's date:
+
+```bash
+python3 scripts/make_demo.py --output fresh-demo.json
+```
+
+The generator creates a new, validated backup without reading your personal profile. It refuses to overwrite an existing file. Import the fresh file the same way. See the [exam walkthrough](docs/EXAM_PREP.md) for an additional task-import example.
+
+## Exam mode
+
+![Colour-coded study wall showing open and practised exercises and a day note](docs/screenshots/current/study-wall.png)
+
+The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, Accomplishments, Insights and Study history. It works in all three layouts. The dedicated Exam prep page is always available.
+
+**A revision workflow in five steps:**
+
+1. Add an exam or project deadline under **Exam prep**. Select a subject and set the date. Exams move into Archive after their deadline and can be brought back by editing their date.
+2. Select open coursework, or use **Solved → Practice again** to revisit completed exercises. Use **Import or practice again** to import new exam-only tasks or repeat everything or a source sheet. These actions do not undo semester completion.
+3. Open **Study wall**. Papers are grouped by subject and source week. Select any mix of exercises across all subjects without committing each click. Choose a date and save the selection to produce a daily note.
+4. Mark practice with a green highlight. Reopen a task to clear the mark, preserving attempts. In the exercise list, **Log attempt** accepts optional self/GPT assessments; **Errors & help** helps identify weaknesses.
+5. Use the separate **Progress** view and Accomplishments to track main exercise counts. In **Insights**, view focus time per subject and optionally include the other workspace.
+
+![Exam Kanban shows open exercises, today's note and practised exercises](docs/screenshots/current/exam-kanban.png)
+
+Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
+
+[Detailed exam guide](docs/EXAM_PREP.md) · [Source-week grouping](docs/screenshots/current/source-week-wall.png) · [Import matching](docs/screenshots/current/exam-import.png) · [Progress](docs/screenshots/current/exam-accomplishments.png) · [Mobile view](docs/screenshots/current/exam-mobile.png)
+
+### Choose your preferred layout
+
+In **Settings → Design**, select:
+
+- **Folio** (default): compact top navigation, a quieter workspace and subject colours alongside tasks.
+- **Modern**: the alternative modern workspace.
+- **Legacy**: the original layout, for users who prefer the classic interface.
+
+All three share the same data and can use the Exam mode switch and Study wall. Switch back at any time; choosing a design never changes tasks, progress, or saved sessions. Design and language preferences are stored in your browser; the account and profile remain local. Light and dark themes are independent of the selected design.
+
 ## Features at a glance
 
 | Workspace | What you can do |
@@ -51,12 +122,13 @@ STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
 | **Today** | Pin individual tasks, pick a daily Top 3, compare estimates with available minutes and record a weekly reflection. |
 | **Week** | Plan study time per subject, choose weekly outcomes, assign tasks to days, schedule recurring lectures and confirm attendance. |
 | **Kanban board** | Manage assignments and standalone subtasks, deadlines, priorities, tags, estimates and completed work. |
+| **Exam prep** | Set deadlines, import revision tasks, repeat completed exercises, use a colour-coded study wall and log separate attempts. |
 | **Focus Mode** | Work in a quiet overlay, track breaks, leave a resume note and optionally finish a task with feedback. |
 | **Study history** | Review, add, edit or delete sessions and inspect recorded breaks. |
 | **Insights** | Compare estimates with actual time, explore categories and hourly heatmaps, and review recurring exercise difficulties. |
 | **Accomplishments** | Review completed outcomes without counting a finished assignment and its children as separate accomplishments. |
 | **Subjects & goals** | Organize semesters and subjects, pick colors and set optional weekly study targets. |
-| **Settings** | Customize language, theme, tags, focus behavior, accounts, imports, exports and password protection. |
+| **Settings** | Switch Folio, Modern or Legacy; manage tags, focus preferences, accounts, imports, exports and password protection. |
 
 ## 1. Organize assignments and courses
 
@@ -169,7 +241,7 @@ A lighthearted comparison expresses your recorded focus time in equivalents of t
 
 Time invested and learning quality are different things. Use **Rate** on a task in Kanban, Today or the archive, or optionally review it after finishing it in Focus Mode.
 
-Each task can store two **independent, optional** assessments: your own rating and a ChatGPT-suggested rating. They are not an attempt history.
+Each semester task can store two **independent, optional** assessments: your own rating and a ChatGPT-suggested rating. These ordinary task assessments are not an attempt history. Exam preparation separately stores practice attempts with optional ratings.
 
 | Assessment field | What it tells you |
 | --- | --- |
@@ -273,9 +345,17 @@ The browser uses revision-based polling, visibility-aware timers, indexed lookup
 
 ## Screenshots
 
-The inline screenshots show existing English-mode demonstration profiles, not private student data. They predate the newest planning, feedback and import features, and some strings are still German. The full historical [screenshot gallery](docs/screenshots/) also contains German examples.
+The [current exam-workspace gallery](docs/screenshots/current/) contains actual Chromium test screenshots captured for the merged exam-workspace changes (PR #25, 27 December 2026), including source-week grouping and the exam import panel. Example labels are in German; the UI also supports English. The screenshots use synthetic test profiles distinct from the downloadable demo.
 
-Additional views: [category insights](docs/screenshots/v4/05-Insights-Dark-English.png) · [responsive mobile layout](docs/screenshots/v4/06-Mobile-Dark.png) · [chart tooltip](docs/screenshots/v4/07-Tooltip-Dark.png).
+| View | Example |
+| --- | --- |
+| Exam overview, Today, Kanban | [Overview](docs/screenshots/current/exam-overview.png) · [Today](docs/screenshots/current/exam-today.png) · [Kanban](docs/screenshots/current/exam-kanban.png) |
+| Study wall | [Reopened](docs/screenshots/current/study-wall.png) · [Practised](docs/screenshots/current/study-wall-practiced.png) · [Source weeks](docs/screenshots/current/source-week-wall.png) |
+| Insights | [Exam time](docs/screenshots/current/exam-insights.png) · [Combined hours](docs/screenshots/current/combined-hours.png) |
+| Accomplishments | [Exam](docs/screenshots/current/exam-accomplishments.png) · [Semester](docs/screenshots/current/semester-accomplishments.png) |
+| Narrow viewport | [Mobile](docs/screenshots/current/exam-mobile.png) |
+
+Historical captures in the [older screenshot gallery](docs/screenshots/) illustrate the previous interface and may not show newer controls. These earlier screenshots remain useful for readers choosing Legacy.
 
 English and German UI and light/dark themes are independent preferences. The application supports smaller browser widths but is not a native mobile app.
 
@@ -300,7 +380,7 @@ Stop any existing instance before restarting; refresh the browser with Ctrl+Shif
 
 ## Development and tests
 
-No package installation is required to run the app. Node.js is needed only for JavaScript tests.
+No package installation is required to run the app. Node.js is needed only for JavaScript tests. For the optional browser regression suite, install Python Playwright and Chromium, then run `python3 tests/browser_exams.py` using an isolated temporary profile.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -315,6 +395,7 @@ See the [GitHub Actions test workflow](.github/workflows/tests.yml). Tests cover
 
 | Guide | Contents |
 | --- | --- |
+| [Exam preparation](docs/EXAM_PREP.md) · [Demo dataset](examples/studytracker-demo.json) | Mode switch, study wall, repeated practice, imports and combined hours |
 | [Productivity](docs/PRODUCTIVITY.md) · [Psychology](docs/PSYCHOLOGY.md) | Planning, focus, lecture attendance and evidence limitations |
 | [Import guide](docs/IMPORT.md) · [Agent instructions](AGENTS.md) | Valid task JSON and AI-agent workflow |
 | [Exercise reviews](docs/EXERCISE_REVIEW.md) | Feedback fields, validation and persistence |
@@ -326,41 +407,3 @@ See the [GitHub Actions test workflow](.github/workflows/tests.yml). Tests cover
 **Scope and limitations:** No built-in email reader, autonomous cloud AI, native mobile application, or spaced-repetition engine. Planning tools are optional, and time tracked is not a validated measure of learning quality. The app is intended for local, single-writer use.
 
 Contributions are welcome via [issues](https://github.com/Saxermi/study_tracker/issues) and pull requests. Licensed under the [MIT License](LICENSE).
-
-### Exam prep and appearance
-
-Select **Settings → Design** to switch between Folio, Modern and Legacy. Folio is the default for browsers without a saved preference. It places navigation above the workspace on desktop, stacks board columns on phones and keeps subject colors as narrow bars next to their labels. The choice is stored in this browser, independently of language, account data and light/dark mode.
-
-The **Exam mode** switch beside the language control changes the workspace for this account and browser. Exam prep remains available in either mode. Today follows the wall note, Week shows manually chosen notes, and Kanban groups active main exercises by open, today and practiced. Timer starts and manual sessions inherit the current mode. Switching while a timer runs leaves it in the original mode. Old records count as semester time. The subject-hours panel has its own all-time, week and day filters and can include both modes.
-
-In **Exam prep → Import or practice again**, use a standard single-subject studytracker.tasks.v1 file. The target exam supplies the subject ID if omitted. Batch and external IDs are scoped to this exam. Existing solved work can be reopened for practice individually, by source sheet or all at once. Exam imports stay out of the semester board. Settings imports and watched-folder imports continue to target the semester.
-
-In **Exam prep** add an exam or project deadline for a subject. Select individual open tasks or choose **Solved → Practice again**, including archived completed tasks. **Selected** is your practice list. **Errors & help** uses the latest available assessment per source for each problem. Choose Self or GPT to see partial or incorrect outcomes, issues, skill gaps and help ratings of at least 3/5. An unassessed attempt does not clear earlier evidence.
-
-Use **Log attempt** to save an optional assessment with the existing copy/paste prompt. Saving advances the practice count, even for a partial answer. **Retry** puts it back in the remaining count. Deselecting keeps prior attempts. Board completion, original ratings, sessions and parent status stay unchanged. Deleting the underlying task also removes its exam links and attempts. Full JSON backups include exams and attempts. Full backups and exports are not limited to the current workspace.
-
-**Copy GPT prompt** in the exam import panel includes the selected subject ID. For example, a task may include `"title": "NumCSE 7.4.3", "source_week": "Week 4"` if the material explicitly names Week 4. Omit the field when unknown. The wall uses this label before legacy tags or title prefixes. **Assign weeks** overrides it, and **Source** restores the original. A possible match is a same-subject hint based on a normalized title or compound exercise number. Only scoped import IDs suppress duplicates. Use **Retry** to reopen a practiced item without losing its assessments.
-
-**My time** edits the shared daily capacity and weekly subject budget. Pick a day to choose the week. Save each field separately and clear it to remove a limit. No sessions are scheduled. Exams stay visible through their local deadline, then appear in **Archive**. Edit the date there to bring one back.
-
-Optional browser regression check with Python Playwright and Chromium installed: run `python tests/browser_exams.py`. The test starts a separate local instance with temporary profile and backup folders.
-
-### Study wall (Lernwand)
-
-Open **Exam prep → Study wall**. **All subjects** shows selected exercises from every active exam or deadline. Each subject uses its name and a soft version of its existing color. A subject without an active deadline has an **Add deadline** shortcut. Ordinary board tasks are never added automatically.
-
-**Fit all** measures the current sheets and daily note again when the viewport or selection changes. Use the slider or −/+ for manual zoom (1–160%). Select a sheet title to return to that sheet at 100%. The zoom setting survives reloads in the same tab for the same account. Browser zoom stays independent.
-
-**Select exercises** starts a temporary selection. Tap whole rows across sheets and filters, choose today, tomorrow or a date, then **Save selection** to append new entries in click order in one request. Blue outlines distinguish the draft from green practice marks. Cancel or reload discards the draft.
-
-**Progress** summarizes current practice by subject and source sheet within the active filter. Each main exercise counts once per exam. Reopened exercises count as open and keep their attempt history.
-
-The daily note combines the existing notes for the chosen day. Every reference identifies both an exam and a main exercise. If two exams use the same exercise, their attempts stay independent. Filtering by exam narrows both the sheets and the daily note while preserving other entries. Past exams disappear from both views but keep their notes and attempts in the archive. Full JSON backups also store the cross-subject order. Switch exams with the dropdown. **Exercise list** takes you back to detailed assessments and task selection.
-
-- The wall groups linked parts under their main exercise. A sheet header such as “Blatt 3” with explicitly numbered “Aufgabe 1” and “Aufgabe 2” children is a container. Free-standing titles are not automatically linked as parts. Use the regular parent field for parts a/b/c.
-- Explicit labels at the start of an exercise tag or title, such as “Blatt 3”, “Week 5” or “Exercise sheet 7”, supply the grouping. No planner, deadline or activity dates are used. **Assign weeks** lets you set any short label, save an empty label for **Unassigned**, or return to the source label. Overrides apply only to this exam.
-- Pick **Today** or **Tomorrow** at any time. Use + on any sheet, then the arrows or minus on the daily note. Each date holds ordered references. You can bring over individual open rows from the preceding day. **Surprise me** suggests one open exercise outside the note. Only pressing + adds it.
-- Tap an exercise title or press Enter/Space to record an unrated exam attempt for each still-open selected member of that row. This leaves the board, session history and previous ratings alone. A check reopens the row for practice. The green stroke clears on both notes. A return arrow indicates previous practice. Individual parts and detailed assessments remain available in the exercise list.
-- Full JSON backups preserve the day references, manual grouping and existing exam attempt history. Older profiles require no conversion. The wall is derived at display time. No second completion history is stored.
-
-The handwritten typeface is Kalam Latin 400 from @fontsource/kalam 6.0.0, served locally under the [SIL Open Font License](static/Kalam-OFL.txt).
