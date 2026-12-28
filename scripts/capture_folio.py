@@ -68,7 +68,8 @@ def capture(output):
                 def shot(name, *, full=False, locator=None):
                     expect(page.locator("html")).to_have_attribute("lang", "en")
                     page.evaluate("document.fonts.ready")
-                    page.wait_for_timeout(300)
+                    page.wait_for_function("!document.querySelector('#toast').classList.contains('show')", timeout=6500)
+                    page.wait_for_timeout(250)
                     dest = output/(name+".png")
                     if locator is None:
                         page.evaluate("window.scrollTo(0,0)")
@@ -105,13 +106,22 @@ def capture(output):
                     if t["id"]=="demo-cs-1":
                         t["completed_at"]=(datetime.now(timezone.utc)-timedelta(days=5)).isoformat(timespec="seconds")
                 api("/api/import/backup",data)
+                # Current-week examples keep the tour informative even on a Monday.
+                for i, (sid, title, minutes) in enumerate([
+                    ("math", "Linear systems revision", 50),
+                    ("cs", "Reading interface specifications", 35),
+                    ("physics", "Particle motion lecture", 45),
+                ]):
+                    start = datetime.now(timezone.utc) - timedelta(hours=4-i)
+                    api("/api/sessions", {"subject_id":sid,"title":title,"started_at":start.isoformat(),
+                        "duration_seconds":minutes*60,"category_tag_id": ["uebungen","lesen","vorlesung"][i]})
                 day=time.strftime("%Y-%m-%d")
                 api("/api/productivity/lectures", {"title":"Numerical Methods lecture","subject_id":"math","weekday":0,
                     "start_time":"10:00","end_time":"12:00","first_date":day,"timezone":"Europe/Zurich"})
                 page.reload()
                 expect(page.locator("#app")).to_be_visible()
 
-                nav("overview"); shot("01-overview")
+                nav("overview"); shot("01-overview",full=True)
                 nav("today"); shot("02-today",full=True)
                 nav("week"); shot("03-week",full=True)
                 nav("board"); shot("04-kanban",full=True)
@@ -121,6 +131,9 @@ def capture(output):
                 page.click("#modal-close")
                 page.locator('[data-task-card="demo-math-2"] [data-task-review]').click()
                 shot("06-exercise-review")
+                page.locator("#review-json").fill(json.dumps({"difficulty":3,"outcome":"partial","issue":"approach","help_total":2,"help_chatgpt":2}))
+                page.locator("#review-json").scroll_into_view_if_needed()
+                shot("06b-gpt-assessment")
                 page.click("#modal-close")
                 page.click("#archive-toggle")
                 shot("07-archive",locator=page.locator("#archive-content"))
