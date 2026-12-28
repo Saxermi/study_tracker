@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Exam preparation guide](EXAM_PREP.md) · [Try the demo](../README.md#try-the-demo-without-touching-your-data)
 
-A complete walk through the current application, using **English Folio** as the main layout. All 35 captures are from the actual browser UI connected to the local Python server, not mock-ups. The account and data are synthetic; dates are generated relative to capture day. The demo begins with three subjects, a dated practice note and focus history, then adds a parent exercise with subtasks, a recurring lecture, additional sample focus history, a timed session and extra exam exercises.
+A complete walk through the current application, using **English Folio** as the main layout. All 36 captures are from the actual browser UI connected to the local Python server, not mock-ups. The account and data are synthetic; dates are generated relative to capture day. The demo begins with three subjects, a dated practice note and focus history, then adds a parent exercise with subtasks, a recurring lecture, additional sample focus history, a timed session and extra exam exercises.
 
 ## Semester workspace
 
@@ -88,6 +88,7 @@ The selection is only a draft until you press Save selection. Use Progress for c
 | Daily exam note | [23 · Exam Today](screenshots/folio/23-exam-today.png) |
 | Planned notes by day | [24 · Exam Week](screenshots/folio/24-exam-week.png) |
 | Open, Today and Practiced lanes | [25 · Exam Kanban](screenshots/folio/25-exam-kanban.png) |
+| Linked exam exercise focus timer | [25b · Exam focus](screenshots/folio/25b-exam-focus.png) |
 | Practice totals | [26 · Exam accomplishments](screenshots/folio/26-exam-accomplishments.png) |
 | Exam-only time | [27 · Exam insights](screenshots/folio/27-exam-insights.png) |
 | Combined semester and exam hours | [28 · Combined hours](screenshots/folio/28-combined-hours.png) |

@@ -57,7 +57,7 @@ Use **All subjects** to see the papers for every active exam together. Each subj
 
 ## 4. Work, review and repeat
 
-**Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Save the session when done; use the separate practice/attempt controls to record completion. A practice attempt is not the same as a correct answer.
+**Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Sessions started from an exam card retain its exam and exercise identity, including across repeated sessions or mode changes. The timer also supports free exam study without an exercise. Save the session when done; use the separate practice/attempt controls to record completion. [See an exam-linked focus session](screenshots/folio/25b-exam-focus.png). A practice attempt is not the same as a correct answer.
 
 Use **Log attempt** in the exercise list to record a self-assessment or paste structured GPT feedback. You can enter one or both. **Errors & help** shows the latest available assessment for each source, including partial/incorrect outcomes, primary issues, skill gaps or substantial help. A rating is optional; an unrated attempt does not erase earlier evidence.
 

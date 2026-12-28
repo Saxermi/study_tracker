@@ -193,6 +193,14 @@ def capture(output):
                 nav("today"); shot("23-exam-today")
                 nav("week"); shot("24-exam-week",full=True)
                 nav("board"); shot("25-exam-kanban",full=True)
+                page.locator('[data-space="focus"]').first.click()
+                expect(page.locator("#productivity-focus-overlay")).to_be_visible()
+                page.wait_for_timeout(1300)
+                shot("25b-exam-focus")
+                page.click('[data-productivity-timer-action="stop"]')
+                expect(page.locator("#productivity-focus-overlay")).to_be_hidden()
+                saved = page.request.get(url+"/api/export?format=json").json()["data"]["sessions"]
+                assert any(s.get("exam_id") and s.get("exam_task_id") for s in saved), "Exam task not linked to focus session"
                 nav("done"); shot("26-exam-accomplishments",full=True)
                 nav("insights"); shot("27-exam-insights")
                 page.check("#hours-mixed"); shot("28-combined-hours")
