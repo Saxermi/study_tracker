@@ -31,9 +31,9 @@ For each exam:
 
 Importing exam tasks does not add them to the ordinary semester Kanban. Use a single-subject JSON file, copied from the generated GPT prompt if useful. Keep original exercise numbering and provide `source_week` only when the source states a week or sheet. The app suggests matches for same-subject titles or exercise numbers, but a match is not proof of identity. A genuinely new attempt remains possible; matching import IDs are the mechanism that prevents accidental duplicate imports.
 
-![Exam import, cropped to the import panel and matching hints](screenshots/current/exam-import.png)
+![Exam import and possible matching exercises](screenshots/folio/19-exam-import.png)
 
-*An earlier synthetic test fixture illustrating the current import panel. The user can still practise an exercise previously solved in the semester.*
+*Import example: the user can still practise an exercise previously solved in the semester.*
 
 ### Try the demo import
 
@@ -41,7 +41,7 @@ Restore the synthetic demo backup in an isolated instance. Under **Exam prep**, 
 
 ## 3. The study wall
 
-![Colour-coded study wall with a daily note and reopened task](screenshots/current/study-wall.png)
+![Colour-coded study wall with a daily note and reopened task](screenshots/folio/20-study-wall.png)
 
 Use **All subjects** to see the papers for every active exam together. Each subject is colour coded. The groups reflect explicit source weeks/sheets; use **Assign weeks** to override a group or return it to its source label. Unlabelled tasks appear under Unassigned. Main exercises count once, even if they have linked parts.
 
@@ -51,29 +51,29 @@ Use **All subjects** to see the papers for every active exam together. Each subj
 4. Use the arrows to rearrange the note or the minus button to remove an exercise from that day's note. Removing it does not delete the exercise. **Surprise me** suggests a task but adds nothing until you select it.
 5. Mark an exercise as practised by clicking its title. A green highlight appears on the wall and day note; an unrated exam attempt is recorded. A repeat makes it open again while retaining prior attempts.
 
-![A completed practice attempt highlighted on both paper notes](screenshots/current/study-wall-practiced.png)
+![Today's exam practice note](screenshots/folio/23-exam-today.png)
 
-![Source-week groups and an unassigned exercise](screenshots/current/source-week-wall.png)
+![Temporary wall selection across subject and source-week groups](screenshots/folio/21-wall-selection.png)
 
 ## 4. Work, review and repeat
 
-**Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Save the session when done; use the separate practice/attempt controls to record completion. A practice attempt is not the same as a correct answer.
+**Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Sessions started from an exam card retain its exam and exercise identity, including across repeated sessions or mode changes. The timer also supports free exam study without an exercise. Save the session when done; use the separate practice/attempt controls to record completion. [See an exam-linked focus session](screenshots/folio/25b-exam-focus.png). A practice attempt is not the same as a correct answer.
 
 Use **Log attempt** in the exercise list to record a self-assessment or paste structured GPT feedback. You can enter one or both. **Errors & help** shows the latest available assessment for each source, including partial/incorrect outcomes, primary issues, skill gaps or substantial help. A rating is optional; an unrated attempt does not erase earlier evidence.
 
-![Exam Kanban with open, today and practised lanes](screenshots/current/exam-kanban.png)
+![Exam Kanban with open, today and practised lanes](screenshots/folio/25-exam-kanban.png)
 
 ## 5. Allocate time without overplanning
 
 In Exam prep, expand **My time**. Choose a date and set an optional daily capacity (minutes) and weekly subject budget (hours). Save each field separately. Clear it to remove a limit. This changes the manual budget, not the exam date or task order. The weekly budget is shared with the ordinary weekly planner. The exam Week view shows the notes already chosen for each date.
 
-Use **Progress** on the wall or **Accomplishments** to see overall and per-subject practice counts. One selected main exercise counts once, not once per subpart. Retrying a task reduces the current practised count without discarding its assessment history.
+Use **Progress** on the wall or **Accomplishments** to see overall and per-subject practice counts. [View wall progress](screenshots/folio/22-wall-progress.png). One selected main exercise counts once, not once per subpart. Retrying a task reduces the current practised count without discarding its assessment history.
 
-![Progress view by exam](screenshots/current/exam-accomplishments.png)
+![Progress view by exam](screenshots/folio/26-exam-accomplishments.png)
 
 In **Insights**, use the subject-hours range selector (All time, This week, Today). In exam mode totals show exam time by default. Check **Include semester time** to see combined totals. In semester mode the equivalent control is **Include exam time**. Older unlabelled sessions count as semester time. Breaks are excluded.
 
-![Combined semester and exam focus time](screenshots/current/combined-hours.png)
+![Combined semester and exam focus time](screenshots/folio/28-combined-hours.png)
 
 ## Suggested routine
 
@@ -89,8 +89,8 @@ These tools are optional. The wall is intended to make practice visible, not to 
 
 **Settings → Design** offers **Folio (default)**, **Modern**, and **Legacy**. Legacy keeps the original layout for users who prefer it; the same exam-mode switch and study data remain available. Language and light/dark mode are independent of the layout. The app runs in a browser and supports narrower screens, not a native phone app.
 
-![Exam Today on a narrow simulated mobile viewport](screenshots/current/exam-mobile.png)
+![Exam Today on a narrow simulated mobile viewport](screenshots/folio/34-folio-mobile.png)
 
 ## Documentation and privacy
 
-The screenshots are actual Chromium captures of the PR #25 exam workspace and its source-week enhancement using synthetic test profiles (27 December 2026). The downloadable demo uses a different fictional profile, so labels, dates and numbers will differ. The app's complete backup contains both workspaces and attempt history, but **restore replaces the signed-in profile**. Avoid restoring the sample into a real profile. See the [safe demo setup](../README.md#try-the-demo-without-touching-your-data), [task import guide](IMPORT.md) and [exercise review documentation](EXERCISE_REVIEW.md).
+The screenshots show the real English Folio application connected to an isolated local server. They start from the date-relative synthetic demo and include additional example actions. Labels, dates and numbers may differ when you create a fresh demo. The app's complete backup contains both workspaces and attempt history, but **restore replaces the signed-in profile**. Avoid restoring the sample into a real profile. See the [safe demo setup](../README.md#try-the-demo-without-touching-your-data), [task import guide](IMPORT.md) and [exercise review documentation](EXERCISE_REVIEW.md).

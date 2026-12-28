@@ -8,9 +8,9 @@ No subscription, database server or Python packages required. Your study records
 
 [Deutsch](README.de.md) · [Quick start](#quick-start) · [Try the demo](#try-the-demo-without-touching-your-data) · [Exam mode](#exam-mode) · [Study workflows](#1-organize-assignments-and-courses) · [Data & privacy](#data-and-privacy) · [Documentation](#documentation)
 
-![StudyTracker Folio exam overview, with a daily practice note and per-exam progress](docs/screenshots/current/exam-overview.png)
+![StudyTracker's English Folio dashboard with focus timer, weekly activity and subject totals](docs/screenshots/folio/01-overview.png)
 
-*Folio layout, exam mode enabled. Actual application screenshot from a synthetic test profile. The new exam workspace is separate from the ordinary semester planner.*
+*Folio, the default layout. All current images were captured in Chromium with an isolated, synthetic demo profile, using the real Python server.*
 
 ### Two ways to study
 
@@ -76,7 +76,7 @@ STUDYTRACKER_BACKUP_DIR="$DEMO_DIR/backups" \
 4. Enable **Exam mode** beside the language button. Open **Exam prep → Study wall**, press **Fit all**, select exercises, choose Today or Tomorrow, and save the selection.
 5. Mark a task as practised, reopen it, and look at **Accomplishments** and **Insights**. Toggle back to semester mode to see the original coursework preserved.
 
-The download is a dated snapshot. If the example dates have passed, generate a fresh copy relative to today's date:
+The download is a dated snapshot; its prefilled Today note is dated 28 December 2026. If you open the demo later, choose exercises on the wall and save a note for today's date, or generate a fresh copy (including a populated note dated today):
 
 ```bash
 python3 scripts/make_demo.py --output fresh-demo.json
@@ -86,7 +86,7 @@ The generator creates a new, validated backup without reading your personal prof
 
 ## Exam mode
 
-![Colour-coded study wall showing open and practised exercises and a day note](docs/screenshots/current/study-wall.png)
+![Colour-coded study wall showing open and practised exercises and a day note](docs/screenshots/folio/20-study-wall.png)
 
 The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, Accomplishments, Insights and Study history. It works in all three layouts. The dedicated Exam prep page is always available.
 
@@ -98,11 +98,11 @@ The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, A
 4. Mark practice with a green highlight. Reopen a task to clear the mark, preserving attempts. In the exercise list, **Log attempt** accepts optional self/GPT assessments; **Errors & help** helps identify weaknesses.
 5. Use the separate **Progress** view and Accomplishments to track main exercise counts. In **Insights**, view focus time per subject and optionally include the other workspace.
 
-![Exam Kanban shows open exercises, today's note and practised exercises](docs/screenshots/current/exam-kanban.png)
+![Exam Kanban shows open exercises, today's note and practised exercises](docs/screenshots/folio/25-exam-kanban.png)
 
-Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
+Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Starting focus from an exam card keeps the exam and exercise assignment with the session, including repeat attempts. Free exam study is still possible. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
 
-[Detailed exam guide](docs/EXAM_PREP.md) · [Source-week grouping](docs/screenshots/current/source-week-wall.png) · [Import matching](docs/screenshots/current/exam-import.png) · [Progress](docs/screenshots/current/exam-accomplishments.png) · [Mobile view](docs/screenshots/current/exam-mobile.png)
+[Detailed exam guide](docs/EXAM_PREP.md) · [Source-week grouping](docs/screenshots/folio/20-study-wall.png) · [Import matching](docs/screenshots/folio/19-exam-import.png) · [Progress](docs/screenshots/folio/26-exam-accomplishments.png) · [Mobile view](docs/screenshots/folio/34-folio-mobile.png)
 
 ### Choose your preferred layout
 
@@ -111,6 +111,12 @@ In **Settings → Design**, select:
 - **Folio** (default): compact top navigation, a quieter workspace and subject colours alongside tasks.
 - **Modern**: the alternative modern workspace.
 - **Legacy**: the original layout, for users who prefer the classic interface.
+
+| Modern | Legacy |
+| --- | --- |
+| [![Modern layout](docs/screenshots/folio/30-modern.png)](docs/screenshots/folio/30-modern.png) | [![Legacy layout](docs/screenshots/folio/31-legacy.png)](docs/screenshots/folio/31-legacy.png) |
+
+*Same demo dashboard and screen size. [Compare with Folio](docs/screenshots/folio/32-folio-comparison.png).*
 
 All three share the same data and can use the Exam mode switch and Study wall. Switch back at any time; choosing a design never changes tasks, progress, or saved sessions. Design and language preferences are stored in your browser; the account and profile remain local. Light and dark themes are independent of the selected design.
 
@@ -134,13 +140,13 @@ All three share the same data and can use the Exam mode switch and Study wall. S
 
 ### Subjects, semesters and goals
 
-Create a subject for each course, assign a color and optionally group it under a semester. Set a global weekly focus-time target, individual subject targets, both or neither. There is no required study quota. Use reusable tags to organize assignments, such as Lecture, Exercises or Revision.
+Create a subject for each course, assign a color and optionally group it under a semester. Set a global weekly focus-time target, individual subject targets, both or neither. [See the subjects and goals view](docs/screenshots/folio/14-subjects.png). There is no required study quota. Use reusable tags to organize assignments, such as Lecture, Exercises or Revision.
 
 ### Kanban and independent subtasks
 
-![English Kanban interface in dark mode showing assignments and individual exercise cards](docs/screenshots/10-Kanban-Dark.png)
+![English Folio Kanban showing assignments and independently trackable subtasks](docs/screenshots/folio/04-kanban.png)
 
-*Earlier demo: parent and child cards can be worked on independently.*
+*Parent and child cards can be worked on independently. [Task editor](docs/screenshots/folio/05-task-editor.png).*
 
 Tasks move through **Planned → In progress → Done**. Drag cards between columns or use their controls. Each task supports a subject, description, priority, due date, tags, optional duration estimate and a short **next action** (what to physically do next).
 
@@ -156,11 +162,15 @@ Time recorded directly on a parent and on its children is rolled up without doub
 
 ### Completed-task archive
 
+[View the archive](docs/screenshots/folio/07-archive.png).
+
 Completed cards move out of the active board after 48 hours. Search the archive or filter by subject and completion period (10 days, 30 days or all time). Reopen an archived task to continue working on it. Archiving changes visibility, not the stored task, reviews or session history.
 
 ## 2. Plan your day and week
 
 ### Today: a shortlist, not another backlog
+
+![Today's plans and priorities](docs/screenshots/folio/02-today.png)
 
 Mark a task **For today** on Kanban to include it in Today. Pin a parent to include its group, or select just the individual parts you want to work on. Unfinished pins remain visible across midnight until removed. Completed work appears in a collapsed recently completed section for 24 hours. Daily focus totals still reset at local midnight.
 
@@ -171,6 +181,8 @@ Three optional planning tools help you turn that shortlist into a realistic day:
 - **Next action:** give a task a concrete starting point, such as “write the first constraint” rather than “do the exercise”.
 
 ### Week: plan outcomes and recurring lectures
+
+![Weekly planning, goals, subject budgets and lectures](docs/screenshots/folio/03-week.png)
 
 The optional **Week** page provides a Monday–Sunday plan. Choose up to three desired weekly outcomes, then assign open tasks to individual days. Weekly scheduling does not change Kanban status or automatically pin tasks to Today.
 
@@ -186,9 +198,9 @@ See [Productivity workflow](docs/PRODUCTIVITY.md) and [the research behind the d
 
 Start a timer from a task or from Overview. Choose a subject, optionally a task, and a primary study category. You can also track a free study session without a task.
 
-![English dashboard showing a break in progress](docs/screenshots/13-Break-Dark.png)
+![Folio focus overlay with the active task and resume-note controls](docs/screenshots/folio/08-focus.png)
 
-*Earlier demo: a break has its own timer and is excluded from study totals.*
+*The [break state](docs/screenshots/folio/09-break.png) has its own timer and is excluded from study totals.*
 
 **Focus Mode** opens a task-focused overlay when a timer starts by default; this can be disabled in Settings. It shows your current task and next action and gives access to pause, resume and break controls. Closing the overlay does not stop the timer.
 
@@ -204,9 +216,9 @@ Pauses and breaks do not inflate focus totals. Each session has at most one prim
 
 ### Study history
 
-![English study history listing focus and break durations](docs/screenshots/14-History-Dark.png)
+![English study history listing focus and break durations](docs/screenshots/folio/10-history.png)
 
-*Earlier demo: session dates, subjects and recorded durations.*
+*Study history: recorded sessions. [Add a manual session](docs/screenshots/folio/11-manual-session.png).*
 
 Forgot to start the timer? Add a session manually. Study history lets you review, edit or delete individual sessions, filter by subject/date and inspect saved break times.
 
@@ -225,13 +237,15 @@ Forgot to start the timer? Add a session manually. Study history lets you review
 | Time-of-day heatmap | Find your actual study rhythm with recent-hour and weekly views. |
 | Feedback insights | Review recurring issues, skill gaps and suggested next actions from saved Self or GPT assessments. |
 
-![English Insights interface with study categories and a weekly time-of-day heatmap](docs/screenshots/v4/10-Heatmap-English-Dark.png)
+![Folio Insights, subject totals, categories, heatmap and estimated vs actual](docs/screenshots/folio/12-insights.png)
 
-*Earlier demo: cumulative weekly focus pattern and category totals. The heatmap has four modes: last 24 hours, last 48 hours, typical week (average across weeks with recorded focus) and weekly pattern (total).*
+*Cumulative weekly focus pattern and category totals. The heatmap has four modes: last 24 hours, last 48 hours, typical week (average across weeks with recorded focus) and weekly pattern (total).*
 
 New timer sessions preserve exact focus intervals, allowing hours, pauses and midnight boundaries to be allocated correctly in the browser's local timezone. Older sessions without those intervals may only have approximate hourly placement; the heatmap indicates this limitation. Chart tooltips can be inspected with a mouse or keyboard.
 
 ### Accomplishments
+
+[View accomplishments](docs/screenshots/folio/13-accomplishments.png).
 
 See what you finished this week, during the last 30 days or across all time. User-chosen weekly outcomes appear first. A completed parent and its completed children are not counted as separate outcomes when both are present in the selected period.
 
@@ -260,6 +274,10 @@ All fields can be left empty. Zero help means **no help**, while an empty value 
 
 #### Get a second assessment from ChatGPT
 
+![Exercise assessment dialog with personal rating](docs/screenshots/folio/06-exercise-review.png)
+
+[View the separate GPT assessment panel](docs/screenshots/folio/06b-gpt-assessment.png).
+
 1. In the rating dialog, enter your own assessment if desired.
 2. Copy the generated assessment prompt into ChatGPT, together with the exercise, your solution and relevant conversation.
 3. Paste the returned JSON into the separate GPT section, inspect the preview and save it. The saved-state display distinguishes persisted feedback from unsaved suggestions.
@@ -270,6 +288,8 @@ The prompt asks for evidence across all observable exercise parts, averages obse
 For the exact JSON fields and constraints, see [Exercise reviews](docs/EXERCISE_REVIEW.md) and [the assessment prompt](prompts/exercise-review.md).
 
 #### Turn emails, exercise sheets and notes into tasks
+
+[See the import assistant](docs/screenshots/folio/16-import-assistant.png).
 
 Use **Import tasks** on Kanban or the import assistant in Settings. Select an existing subject and, optionally, an existing parent assignment. StudyTracker generates English or German Markdown instructions with the correct subject and parent IDs.
 
@@ -314,9 +334,9 @@ Successful inbox files move to `processed/`; rejected files move to `rejected/` 
 
 ## Data and privacy
 
-![English Settings interface with export, backup and import panels](docs/screenshots/09-Settings-English.png)
+![English Settings interface with export, backup and import panels](docs/screenshots/folio/15-settings.png)
 
-*Earlier demo: account and data management. The current Settings page also includes the newer import assistant, focus preferences and password protection.*
+*Account and data management in Folio. Settings also includes the import assistant, focus preferences and password protection.*
 
 StudyTracker runs a Python standard-library HTTP server bound to localhost (`127.0.0.1`) and a vanilla JavaScript frontend. Each local account has a separate profile, study history, task data, timer and settings. The first account is an administrator and can create other users.
 
@@ -343,21 +363,11 @@ Keep this directory out of Git. Verify with `git check-ignore -v data/accounts.j
 
 The browser uses revision-based polling, visibility-aware timers, indexed lookups and lazy rendering of the archive to reduce unnecessary background work. Idle and active inbox scans use different intervals. Large histories still require full JSON serialization on profile writes. See [Performance](docs/PERFORMANCE.md) for synthetic benchmarks and the local size audit (`python3 scripts/memory_audit.py`).
 
-## Screenshots
+## Full visual walkthrough
 
-The [current exam-workspace gallery](docs/screenshots/current/) contains actual Chromium test screenshots captured for the merged exam-workspace changes (PR #25, 27 December 2026), including source-week grouping and the exam import panel. Example labels are in German; the UI also supports English. The screenshots use synthetic test profiles distinct from the downloadable demo.
+[Open the complete feature gallery](docs/SCREENSHOTS.md). The primary screenshots use English Folio with the same synthetic profile; Modern and Legacy are included only for a brief matched comparison. Dark theme and a narrow-screen view are also demonstrated.
 
-| View | Example |
-| --- | --- |
-| Exam overview, Today, Kanban | [Overview](docs/screenshots/current/exam-overview.png) · [Today](docs/screenshots/current/exam-today.png) · [Kanban](docs/screenshots/current/exam-kanban.png) |
-| Study wall | [Reopened](docs/screenshots/current/study-wall.png) · [Practised](docs/screenshots/current/study-wall-practiced.png) · [Source weeks](docs/screenshots/current/source-week-wall.png) |
-| Insights | [Exam time](docs/screenshots/current/exam-insights.png) · [Combined hours](docs/screenshots/current/combined-hours.png) |
-| Accomplishments | [Exam](docs/screenshots/current/exam-accomplishments.png) · [Semester](docs/screenshots/current/semester-accomplishments.png) |
-| Narrow viewport | [Mobile](docs/screenshots/current/exam-mobile.png) |
-
-Historical captures in the [older screenshot gallery](docs/screenshots/) illustrate the previous interface and may not show newer controls. These earlier screenshots remain useful for readers choosing Legacy.
-
-English and German UI and light/dark themes are independent preferences. The application supports smaller browser widths but is not a native mobile app.
+The gallery documents the actual local app, not design mock-ups. The data is fictional and begins with the generated demo backup; additional example subtasks, lecture, timer and practice actions are made during the walkthrough.
 
 ## Updating and troubleshooting
 
@@ -395,6 +405,7 @@ See the [GitHub Actions test workflow](.github/workflows/tests.yml). Tests cover
 
 | Guide | Contents |
 | --- | --- |
+| [Visual tour](docs/SCREENSHOTS.md) | Screenshots of the semester workspace, exam workspace, settings and layout comparison |
 | [Exam preparation](docs/EXAM_PREP.md) · [Demo dataset](examples/studytracker-demo.json) | Mode switch, study wall, repeated practice, imports and combined hours |
 | [Productivity](docs/PRODUCTIVITY.md) · [Psychology](docs/PSYCHOLOGY.md) | Planning, focus, lecture attendance and evidence limitations |
 | [Import guide](docs/IMPORT.md) · [Agent instructions](AGENTS.md) | Valid task JSON and AI-agent workflow |
