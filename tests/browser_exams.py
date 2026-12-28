@@ -324,12 +324,44 @@ def exercise(page, url):
         expect(page.locator('.task-card').filter(has_text='Exam only')).to_have_count(0)
     nav('overview')
     page.click('#exam-mode')
+    nav('board')
+    exam_card=page.locator('.space-task').filter(has_text='Exam only')
+    ref=json.loads(exam_card.locator('[data-space=focus]').get_attribute('data-ref'))
+    exam_card.locator('[data-space=focus]').click()
+    page.wait_for_selector('[data-productivity-timer-action=pause]')
+    assert page.evaluate('[state.active_timer.exam_id,state.active_timer.exam_task_id]')==ref
+    assert page.evaluate('state.active_timer.task_id') is None
+    expect(page.locator('[data-productivity-timer-action=finish]')).to_be_disabled()
+    page.click('#productivity-focus-exit')
+    page.click('#exam-mode')
+    page.reload()
+    nav('overview')
+    page.wait_for_timeout(1200)
+    page.click('#timer-stop')
+    expect(page.locator('#timer-start')).to_be_visible()
+    assert not page.evaluate('state.sessions.some(s=>s.source==="timer"&&s.exam_time)')
+    page.click('#exam-mode')
+    saved=page.evaluate('state.sessions.find(s=>s.source==="timer"&&s.exam_time)')
+    assert [saved['exam_id'],saved['exam_task_id']]==ref
+    nav('board')
+    expect(exam_card.locator('[data-exam-focus-seconds]')).to_have_attribute('data-exam-focus-seconds',str(saved['duration_seconds']))
+    nav('overview')
+    page.select_option('#timer-subject','mathe')
+    page.select_option('#timer-task',json.dumps(ref,separators=(',',':')))
     page.click('#timer-start')
     page.wait_for_selector('[data-productivity-timer-action=pause]')
+    assert page.evaluate('[state.active_timer.exam_id,state.active_timer.exam_task_id]')==ref
+    page.wait_for_timeout(1200)
+    page.click('[data-productivity-timer-action=stop]')
+    assert page.evaluate('state.sessions.filter(s=>s.source==="timer"&&s.exam_task_id).length')==2
+    page.select_option('#timer-task','')
+    page.click('#timer-start')
+    page.wait_for_selector('[data-productivity-timer-action=pause]')
+    assert page.evaluate('[state.active_timer.exam_id,state.active_timer.exam_task_id]')==[None,None]
     page.wait_for_timeout(1200)
     page.click('[data-productivity-timer-action=stop]')
     expect(page.locator('#timer-start')).to_be_visible()
-    assert page.evaluate('state.sessions.some(s=>s.source==="timer"&&s.exam_time)')
+    assert page.evaluate('state.sessions.some(s=>s.source==="timer"&&s.exam_time&&!s.exam_id)')
     assert not errors, errors
 
 

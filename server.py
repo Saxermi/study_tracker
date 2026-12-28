@@ -697,12 +697,49 @@ def task_fields(state, body, existing=None):
     return fields
 
 
-def session_fields(state, body, existing=None):
+def exam_session_reference(state, body, subject_id, exam_time, existing=None, *, historical=False):
+    """Use explicit exam + task IDs, never a title or a semester task ID."""
+    old = existing or {}
+    eid = body.get("exam_id", old.get("exam_id")) or None
+    tid = body.get("exam_task_id", old.get("exam_task_id")) or None
+    if not exam_time:
+        if eid or tid:
+            err("Prüfungszuordnung benötigt den Prüfungsmodus.")
+        return {}
+    if not eid:
+        if tid:
+            err("Prüfungsaufgabe benötigt eine Prüfung.")
+        return {"exam_id": None, "exam_task_id": None}
+    eid = txt(eid, "Prüfung", 80, True)
+    exam = next((e for e in state.get("exams", []) if e["id"] == eid), None)
+    if not exam or exam["subject_id"] != subject_id:
+        err("Prüfung und Fach stimmen nicht überein.")
+    if tid:
+        tid = txt(tid, "Prüfungsaufgabe", 80, True)
+        row = task(state, tid)
+        if row["subject_id"] != subject_id or row.get("exam_id", eid) != eid:
+            err("Aufgabe und Prüfung stimmen nicht überein.")
+        unchanged = old.get("exam_id") == eid and old.get("exam_task_id") == tid
+        if not (historical or unchanged):
+            # A wall row may represent selected subtasks without selecting the parent itself.
+            selected = any(i["task_id"] == tid and i["selected"] for i in exam["items"])
+            if not selected and tid not in wall_rows(state, exam):
+                err("Aufgabe nicht für diese Prüfung ausgewählt.")
+    return {"exam_id": eid, "exam_task_id": tid}
+
+
+def session_fields(state, body, existing=None, *, historical=False):
     sid = txt(body.get("subject_id", existing["subject_id"] if existing else ""), "Fach-ID", 80, True)
     subject(state, sid)
     task_id = body.get("task_id", existing.get("task_id") if existing else None) or None
     if task_id is not None and task(state, task_id)["subject_id"] != sid:
         err("Aufgabe und Fach stimmen nicht überein.")
+    exam_time = (existing or body).get("exam_time") is True
+    reference = exam_session_reference(state, body, sid, exam_time, existing, historical=historical)
+    if task_id and reference.get("exam_id"):
+        err("Semester- und Prüfungsaufgabe dürfen nicht zugleich zugeordnet sein.")
+    if exam_time and task_id and not (historical or (existing and existing.get("task_id") == task_id)):
+        err("Für Prüfungsaufgaben die Prüfungszuordnung verwenden.")
     start = timestamp(body.get("started_at", existing["started_at"] if existing else None))
     duration = number(body.get("duration_seconds", existing["duration_seconds"] if existing else None), "Lernzeit (Sekunden)", 1, 86400)
     if start > now() + timedelta(days=1):
@@ -715,20 +752,21 @@ def session_fields(state, body, existing=None):
         err("Kategorie nicht gefunden.")
     if primary and primary not in selected_tags:
         selected_tags.insert(0, primary)
-    return {"exam_time": (existing or body).get("exam_time") is True,
+    timing_unchanged = bool(existing and start == timestamp(existing["started_at"]) and duration == existing["duration_seconds"])
+    end = timestamp(existing["ended_at"]) if timing_unchanged else start + timedelta(seconds=duration)
+    return {"exam_time": exam_time, **reference,
             "subject_id": sid, "task_id": task_id,
             "category_tag_id": primary,
             "title": txt(body.get("title", existing.get("title", "") if existing else ""), "Beschreibung", 180),
             "notes": txt(body.get("notes", existing.get("notes", "") if existing else ""), "Notizen", 3000),
             "tags": selected_tags,
-            "started_at": start.isoformat(timespec="seconds"), "ended_at": (start + timedelta(seconds=duration)).isoformat(timespec="seconds"),
+            "started_at": start.isoformat(timespec="seconds"), "ended_at": end.isoformat(timespec="seconds"),
             "duration_seconds": duration,
             # Edits intentionally retain original break records, and cannot change them.
             "break_seconds": existing.get("break_seconds", 0) if existing else 0,
             "breaks": existing.get("breaks", []) if existing else [],
             # Retain exact focus intervals only if the session timing was unchanged.
-            "focus_intervals": (existing.get("focus_intervals", []) if existing and
-                start == timestamp(existing["started_at"]) and duration == existing["duration_seconds"] else [])}
+            "focus_intervals": existing.get("focus_intervals", []) if timing_unchanged else []}
 
 
 def active_seconds(t, mode):
@@ -1424,8 +1462,8 @@ def mutate(user_id, method, path, body):
             row = task(s, parts[2])
             fields = task_fields(s, body, row)
             if fields["subject_id"] != row["subject_id"] and (
-                (s["active_timer"] and s["active_timer"].get("task_id") == row["id"]) or
-                any(entry.get("task_id") == row["id"] for entry in s["sessions"])
+                (s["active_timer"] and row["id"] in (s["active_timer"].get("task_id"), s["active_timer"].get("exam_task_id"))) or
+                any(row["id"] in (entry.get("task_id"), entry.get("exam_task_id")) for entry in s["sessions"])
             ):
                 err("Fach einer Aufgabe mit erfasster Lernzeit kann nicht geändert werden.")
             # Changing a task's subject must not leave its descendants behind.
@@ -1457,12 +1495,14 @@ def mutate(user_id, method, path, body):
             row["updated_at"] = iso()
         elif len(parts) == 3 and parts[1] == "tasks" and method == "DELETE":
             row = task(s, parts[2])
-            if s["active_timer"] and s["active_timer"].get("task_id") == row["id"]:
+            if s["active_timer"] and row["id"] in (s["active_timer"].get("task_id"), s["active_timer"].get("exam_task_id")):
                 err("Aufgabe hat einen aktiven Timer.")
             # Historical sessions remain retained and detached for analytics.
             for sr in s["sessions"]:
                 if sr.get("task_id") == row["id"]:
                     sr["task_id"] = None
+                if sr.get("exam_task_id") == row["id"]:
+                    sr["exam_task_id"] = None
             old_parent = row.get("parent_id")
             for child in s["tasks"]:
                 if child.get("parent_id") == row["id"]:
@@ -1488,24 +1528,32 @@ def mutate(user_id, method, path, body):
                 err("Ein Timer läuft bereits.")
             tid = body.get("task_id") or None
             t = task(s, tid) if tid else None
+            exam_time = body.get("exam_time") is True
+            if exam_time and tid:
+                err("Für Prüfungsaufgaben die Prüfungszuordnung verwenden.")
+            if t and t.get("exam_id"):
+                err("Prüfungsaufgabe benötigt den Prüfungsmodus.")
             if t and t["status"] == "done":
                 err("Abgeschlossene Aufgabe zuerst wieder öffnen.")
             sid = t["subject_id"] if t else txt(body.get("subject_id", ""), "Fach-ID", 80, True)
             if subject(s, sid)["archived"]:
                 err("Archiviertes Fach.")
+            reference = exam_session_reference(s, body, sid, exam_time)
+            exam_task = task(s, reference["exam_task_id"]) if reference.get("exam_task_id") else None
+            tracked_task = t or exam_task
             if t and t["status"] == "todo":
                 # A parent starts work without marking every child as in progress.
                 t["status"], t["updated_at"] = "doing", iso()
                 reconcile_parent(s, t.get("parent_id"))
-            chosen = body.get("category_tag_id", t["tags"][0] if t and t["tags"] else None)
+            chosen = body.get("category_tag_id", tracked_task["tags"][0] if tracked_task and tracked_task["tags"] else None)
             if chosen in (None, ""):
                 chosen = None
             elif chosen not in {tag["id"] for tag in s["tags"]}:
                 err("Kategorie nicht gefunden.")
-            tracking_tags = list(t["tags"]) if t else valid_tags(s, body.get("tags", []))
+            tracking_tags = list(tracked_task["tags"]) if tracked_task else valid_tags(s, body.get("tags", []))
             if chosen and chosen not in tracking_tags:
                 tracking_tags.insert(0, chosen)
-            s["active_timer"] = {"exam_time": body.get("exam_time") is True, "subject_id": sid, "task_id": tid, "title": t["title"] if t else txt(body.get("title", ""), "Beschreibung", 180),
+            s["active_timer"] = {"exam_time": exam_time, **reference, "subject_id": sid, "task_id": tid, "title": tracked_task["title"] if tracked_task else txt(body.get("title", ""), "Beschreibung", 180),
                                  "tags": tracking_tags, "category_tag_id": chosen, "notes": "",
                                  "first_started_at": iso(), "mode_since": iso(), "mode": "focus",
                                  "focus_seconds": 0, "break_seconds": 0, "breaks": [],
@@ -1532,7 +1580,7 @@ def mutate(user_id, method, path, body):
             finish_task = body.get("complete_task", False)
             if not isinstance(finish_task, bool):
                 err("Aufgabenabschluss muss ein Wahrheitswert sein.")
-            if finish_task and not t.get("task_id"):
+            if finish_task and (t.get("exam_time") or not t.get("task_id")):
                 err("Zum Abschließen muss der Timer mit einer Aufgabe verknüpft sein.")
             begun = timestamp(t["first_started_at"])
             s["sessions"].append({"id": uid(), "subject_id": t["subject_id"], "task_id": t["task_id"],
@@ -1541,7 +1589,9 @@ def mutate(user_id, method, path, body):
                                   "started_at": begun.isoformat(timespec="seconds"), "ended_at": iso(),
                                   "duration_seconds": t["focus_seconds"], "break_seconds": t["break_seconds"], "breaks": t["breaks"],
                                   "focus_intervals": t.get("focus_intervals", []),
-                                  "exam_time": t.get("exam_time", False), "source": "timer", "created_at": iso()})
+                                  "exam_time": t.get("exam_time", False),
+                                  **({k: t.get(k) for k in ("exam_id", "exam_task_id")} if t.get("exam_time") else {}),
+                                  "source": "timer", "created_at": iso()})
             if finish_task:
                 row = task(s, t["task_id"])
                 update_task_status(s, row, "done")
@@ -1627,6 +1677,7 @@ def validate_backup(v):
         siblings = [c for c in s["tasks"] if c.get("parent_id") == parent["id"]]
         if (parent["status"] == "done") != all(c["status"] == "done" for c in siblings):
             err("Hauptaufgabe und Unteraufgaben haben widersprüchliche Stati.")
+    s["exams"] = restore_exams(s, v.get("exams", []))
     for sr in v["sessions"]:
         sid = txt(sr.get("id"), "Session-ID", 80, True)
         if any(x["id"] == sid for x in s["sessions"]):
@@ -1640,7 +1691,7 @@ def validate_backup(v):
             cleaned_breaks.append({"started_at": timestamp(b.get("started_at")).isoformat(timespec="seconds"),
                                    "ended_at": timestamp(b.get("ended_at")).isoformat(timespec="seconds"),
                                    "duration_seconds": number(b.get("duration_seconds"), "Pause", 0, 86400)})
-        fields = session_fields(s, sr)
+        fields = session_fields(s, sr, historical=True)
         fields["break_seconds"] = number(sr.get("break_seconds", 0), "Pausenzeit", 0, 86400)
         if sr.get("ended_at"):
             original_end = timestamp(sr["ended_at"])
@@ -1683,7 +1734,6 @@ def validate_backup(v):
                                      "at": timestamp(line.get("at", iso())).isoformat(timespec="seconds"),
                                      "added": number(line.get("added", 0), "Importanzahl", 0, 10000),
                                      "skipped": number(line.get("skipped", 0), "Duplikate", 0, 10000)})
-    s["exams"] = restore_exams(s, v.get("exams", []))
     scopes = {e["id"]: e["subject_id"] for e in s["exams"]}
     for row in s["tasks"]:
         if row.get("exam_id") and scopes.get(row["exam_id"]) != row["subject_id"]:
@@ -1707,13 +1757,14 @@ def export_csv(state, kind):
         a = str(v if v is not None else "")
         return "'" + a if a.lstrip().startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else a
     if kind == "sessions":
-        writer.writerow(["ID", "Fach", "Semester", "Aufgabe ID", "Titel", "Tags", "Start UTC", "Ende UTC", "Lernminuten", "Pausenminuten", "Pausenintervalle (UTC ISO)", "Quelle", "Notizen", "Kategorie"])
+        writer.writerow(["ID", "Fach", "Semester", "Aufgabe ID", "Titel", "Tags", "Start UTC", "Ende UTC", "Lernminuten", "Pausenminuten", "Pausenintervalle (UTC ISO)", "Quelle", "Notizen", "Kategorie", "Prüfungsmodus", "Prüfung ID", "Prüfungsaufgabe ID"])
         for sr in state["sessions"]:
             writer.writerow([sr["id"], protect(subjects.get(sr["subject_id"])), protect(semester_by_subject.get(sr["subject_id"])), sr.get("task_id") or "", protect(sr["title"]),
                              protect(", ".join(tag_names.get(t, t) for t in sr["tags"])), sr["started_at"], sr["ended_at"],
                              f'{sr["duration_seconds"]/60:.2f}'.replace(".", ","),
                              f'{sr.get("break_seconds", 0)/60:.2f}'.replace(".", ","),
-                             protect(" | ".join(b["started_at"]+" bis "+b["ended_at"] for b in sr.get("breaks", []))), sr["source"], protect(sr["notes"]), protect(tag_names.get(sr["category_tag_id"] if "category_tag_id" in sr else (sr.get("tags") or [None])[0], "Ohne Kategorie"))])
+                             protect(" | ".join(b["started_at"]+" bis "+b["ended_at"] for b in sr.get("breaks", []))), sr["source"], protect(sr["notes"]), protect(tag_names.get(sr["category_tag_id"] if "category_tag_id" in sr else (sr.get("tags") or [None])[0], "Ohne Kategorie")),
+                             "1" if sr.get("exam_time") else "0", protect(sr.get("exam_id")), protect(sr.get("exam_task_id"))])
     elif kind == "tasks":
         writer.writerow(["ID", "Fach", "Semester", "Titel", "Hauptaufgabe ID", "Status", "Priorität", "Fällig", "Geplant für", "Geschätzt min", "Ist min", "Abweichung min", "Abweichung %", "Tags", "Extern-ID", "Ist gesamt inkl Unteraufgaben min", "Schätzung für Auswertung min", "Abweichung für Auswertung min", "Schwierigkeit (1-5)", "Lösungserfolg", "Hauptproblem", "Gesamthilfe (0-5)", "ChatGPT-Hilfe (0-5)", "Eigene Probleme", "Eigene Stärke", "Eigene Schwäche", "Eigene Kompetenzlücke", "Eigene nächste Aktion", "Eigene GPT-Hilfearten", "GPT Schwierigkeit (1-5)", "GPT Lösungserfolg", "GPT Hauptproblem", "GPT Gesamthilfe (0-5)", "GPT ChatGPT-Hilfe (0-5)", "GPT Probleme", "GPT Stärke", "GPT Schwäche", "GPT Kompetenzlücke", "GPT nächste Aktion", "GPT Hilfearten", "Nächster Schritt", "Wiederaufnahme-Notiz"])
         used = {}
