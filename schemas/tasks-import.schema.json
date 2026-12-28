@@ -141,6 +141,33 @@
           "minLength": 1,
           "maxLength": 80,
           "description": "Existing parent task ID in this same user profile. Only for directly attaching a new child to an existing parent."
+        },
+        "project_day": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 366,
+          "description": "Project imports only: optional ordinal work block, never a lock or a calendar date."
+        },
+        "source_week": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Exam imports only: evidenced sheet or week label."
         }
       },
       "anyOf": [

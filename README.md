@@ -92,7 +92,7 @@ The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, A
 
 **A revision workflow in five steps:**
 
-1. Add an exam or project deadline under **Exam prep**. Select a subject and set the date. Exams move into Archive after their deadline and can be brought back by editing their date.
+1. Add an exam under **Exam prep**, choose **Type: Exam**, select a subject and set the date. Exams move into Archive after their deadline and can be brought back by editing their date. For deliverables choose **Project / deliverable** instead (see below).
 2. Select open coursework, or use **Solved → Practice again** to revisit completed exercises. Use **Import or practice again** to import new exam-only tasks or repeat everything or a source sheet. These actions do not undo semester completion.
 3. Open **Study wall**. Papers are grouped by subject and source week. Select any mix of exercises across all subjects without committing each click. Choose a date and save the selection to produce a daily note.
 4. Mark practice with a green highlight. Reopen a task to clear the mark, preserving attempts. In the exercise list, **Log attempt** accepts optional self/GPT assessments; **Errors & help** helps identify weaknesses.
@@ -103,6 +103,17 @@ The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, A
 Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Starting focus from an exam card keeps the exam and exercise assignment with the session, including repeat attempts. Free exam study is still possible. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
 
 [Detailed exam guide](docs/EXAM_PREP.md) · [Source-week grouping](docs/screenshots/folio/20-study-wall.png) · [Import matching](docs/screenshots/folio/19-exam-import.png) · [Progress](docs/screenshots/folio/26-exam-accomplishments.png) · [Mobile view](docs/screenshots/folio/34-folio-mobile.png)
+
+### Project mode: work blocks and real to-dos
+
+In **Exam prep → + Exam or deadline**, choose **Type → Project / deliverable**. You can also change an existing deadline via **Edit title, type or date**. A course can have both a project and an exam. Existing imported tasks, sessions and practice attempts are retained; prior practice marks are not treated as project completion.
+
+- **Import project to-dos:** copy the project-specific GPT prompt, give it your assignment and your available blocks (e.g. 15 nights of 2–4 hours), then paste its JSON or upload the file. The optional integer `project_day` groups to-dos by planned work block. Every to-do can be independently completed, reopened or manually assigned to a different block.
+- **Work ahead:** the next unfinished block is suggested, but nothing is locked. Finish Day 2 early, add Day 3 to **Today**, start focus and mark it **Done**. It remains in its original Day 3 group, already completed. There is no second task, artificial attempt or double-counted focus time.
+- **Track execution:** use **+ Today**, **Start focus**, **Mark done**, the project list, the study wall, Kanban and Accomplishments. Project completion is separate from exam review ratings. Imported tasks are scoped to their project, and the same stable IDs can be reimported without duplicates or progress loss.
+- **Archive project** when finished, and restore it from Archive if needed. A missed deadline does not close an unfinished project.
+
+Try the [synthetic project-task import](examples/project-task-import.json) with a demo project for the `math` subject, or use the generated prompt for your own subject ID. See the [project workflow](docs/EXAM_PREP.md#project-mode) for details.
 
 ### Choose your preferred layout
 

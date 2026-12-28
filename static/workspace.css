@@ -3,8 +3,7 @@
 .topbar #exam-mode[aria-checked=true] { color:white; background:#225b51; border-color:#225b51; }
 #exam-mode[aria-checked=true]:before { background-color:#a7e4c6; background-image:radial-gradient(circle at 18.5px center,#123c36 5px,transparent 6px); }
 .exam-mode :is(#page-done,#page-today,#page-week,#page-insights,#page-board) > :not(.space-view),
-.exam-mode #page-overview > :not(.space-view,.hero-grid),.exam-mode #page-overview .goal-card,
-.exam-mode #timer-task { display:none!important; }
+.exam-mode #page-overview > :not(.space-view,.hero-grid),.exam-mode #page-overview .goal-card { display:none!important; }
 .exam-mode #page-overview .hero-grid { grid-template-columns:1fr; margin-top:22px; }
 .exam-mode #timer-inputs .timer-fields { grid-template-columns:1fr; }
 .space-head,.space-task div,.exam-intake div,.space-head>div:last-child { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -47,3 +46,9 @@
 }
 #exam-prompt { width:100%; min-height:10em; margin-top:8px; }
 .exam-row .exam-match { margin:6px 0; padding-left:9px; border-left:3px solid #ba8a43; font-size:14px; overflow-wrap:anywhere; }
+
+.project-create-task { display:grid; gap:10px; }
+.project-create-task textarea { min-width:0; max-width:100%; width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--line); padding:8px; resize:vertical; }
+.project-block { margin-top:20px; }
+.project-block h3 { border-bottom:2px solid var(--line); margin:0; padding:6px 0; }
+.project-next { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); margin:10px 0; }

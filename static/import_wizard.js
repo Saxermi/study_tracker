@@ -93,6 +93,18 @@
     schema.splice(2,0,week);
     return rule+JSON.stringify(subject.id)+'\n\n'+schema.join('\n');
   }
+  function projectPrompt(subject,lang,deadline){
+    const de=lang==='de';
+    const instructions=de
+      ? 'Erstelle einen flexiblen Projektplan mit konkreten, unabhängig abhakbaren To-dos (keine Übungsversuche) für die Abgabe. Nutze den vom Nutzer genannten Umfang, Anzahl Arbeitstage und Zeitbudget. Teile grössere Liefergegenstände in einzelne überprüfbare Arbeitsschritte; gib pro Arbeitsschritt ein JSON-Objekt aus. Die Arbeitsblöcke sind eine Reihenfolge, keine Freischaltdaten. Spätere To-dos dürfen jederzeit vorgezogen werden. Nutze ausschliesslich diese subject_id: '
+      : 'Create a flexible project plan with concrete, independently completable to-dos (not practice attempts) for the deliverable. Use the scope, number of work blocks and time budget supplied by the user. Break larger deliverables into verifiable steps, one JSON object per step. Work blocks are a suggested order, not unlock dates. Future to-dos may be pulled forward at any time. Only use this subject_id: ';
+    const block=de
+      ? '- Optionales Feld `project_day`: JSON-GANZZAHL 1–366 (z. B. 2 für den zweiten Arbeitsblock) oder null/auslassen wenn nicht eingeplant. Gleiche Tagesnummer für mehrere unabhängige To-dos. Keine fiktiven Kalendertermine, keine Status-/Bewertungsdaten. Für Projekte flache Aufgaben ohne parent_id oder parent_external_id bevorzugen.'
+      : '- Optional `project_day`: JSON INTEGER 1–366 (e.g. 2 for work block two), or null/omit if unscheduled. Several independent to-dos may share a block. Do not invent calendar dates or completion/assessment data. Prefer flat project tasks without parent_id or parent_external_id.';
+    const schema=(de?EXACT_TASK_FIELDS_DE:EXACT_TASK_FIELDS_EN).split('\n');
+    schema.splice(2,0,block);
+    return instructions+JSON.stringify(subject.id)+'\n'+(de?'Abgabetermin: ':'Submission deadline: ')+deadline+'\n\n'+schema.join('\n');
+  }
   function build({lang='en',source='email',subject,parent=null,semester=null}) {
     lang=lang==='de'?'de':'en';
     if (!subject || typeof subject.id!=='string' || !subject.id.trim() || !SOURCES[source]) throw new Error('Choose an existing subject and a valid source');
@@ -159,5 +171,5 @@
       throw new Error('tasks must contain 1–150 objects / tasks: 1–150 Objekte.');
     return value; // Per-task validation, allocation and idempotence stay on the server.
   }
-  return {SOURCES,sourceKeys,sourceOptions,build,examPrompt,parseTaskImport};
+  return {SOURCES,sourceKeys,sourceOptions,build,examPrompt,projectPrompt,parseTaskImport};
 });

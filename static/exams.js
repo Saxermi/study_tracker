@@ -1,7 +1,9 @@
 'use strict';
 (() => {
+  const isProject = e => e?.kind==='project';
+  const isArchived = (e,today) => isProject(e)?!!e.project_archived:e.deadline<today;
   const visibleExams = (exams, today, archived) => exams
-    .filter(e => (e.deadline < today) === archived)
+    .filter(e => isArchived(e,today) === archived)
     .sort((a,b) => a.deadline.localeCompare(b.deadline) * (archived ? -1 : 1));
 
   // Each source retains its own latest observation. No rating means unknown.
@@ -12,9 +14,10 @@
   const needsReview = r => !!(r && (['incorrect','partial'].includes(r.outcome) ||
     r.issues?.length || r.issue || r.skill_gap || r.help_total >= 3 || r.help_chatgpt >= 3));
 
-  if (typeof module !== 'undefined') module.exports = {visibleExams,latest,needsReview};
+  if (typeof module !== 'undefined') module.exports = {visibleExams,latest,needsReview,isProject,isArchived};
   if (typeof document === 'undefined') return;
 
+  window.StudyDeadlines={isProject,isArchived};
   const root = document.querySelector('#page-exams');
   const {localDate,monday,subjectFocusSeconds,fmtFocus} = window.StudyWeek;
   const h = escapeHtml;
@@ -32,6 +35,7 @@
       <label>${title}<input required name="title" maxlength="140" value="${h(e?.title||'')}"></label>
       ${e?'':`<label>${tr('Fach','Subject')}<select name="subject_id" required>
       ${activeSubjects().map(s=>`<option value="${h(s.id)}">${h(s.name)}</option>`).join('')}</select></label>`}
+      <label>${tr('Art','Type')}<select name="kind"><option value="exam" ${!isProject(e)?'selected':''}>${tr('Prüfung','Exam')}</option><option value="project" ${isProject(e)?'selected':''}>${tr('Projekt / Abgabe','Project / deliverable')}</option></select></label>
       <label>${tr('Datum','Date')}<input required type="date" name="deadline" value="${h(e?.deadline||'')}"></label>
       <button class="btn primary">${tr('Speichern','Save')}</button></form>`;
   }
@@ -111,7 +115,7 @@
       draft.pending=false;
       if(selected===exam_id){
         repeated=new Set(known.map(t=>t.id));
-        filter=result.skipped?'all':'selected';query='';render();
+        filter=isProject(current())?'all':result.skipped?'all':'selected';query='';render();
       }
       toast(result.added+tr(' importiert, ',' imported, ')+result.skipped+tr(' übersprungen',' skipped'));
     }catch(error){
@@ -146,6 +150,58 @@
         button('select',t.status==='done'?tr('Wiederholen','Practice again'):tr('Auswählen','Select'),id)}</div></article>`;
   }
 
+  function project(e) {
+    const items=new Map(e.items.map(i=>[i.task_id,i]));
+    const tasks=(e.wall_rows||[]).map(r=>({row:r,task:taskById(r.id),done:!!items.get(r.id)?.project_completed_at}));
+    const completed=tasks.filter(x=>x.done).length, today=localDate(new Date());
+    const onToday=new Set(e.wall?.days?.[today]||[]);
+    const ordered=tasks.slice().sort((a,b)=>(a.row.project_day??Infinity)-(b.row.project_day??Infinity));
+    const next=ordered.find(x=>!x.done), nextBlock=next?.row.project_day;
+    const suggested=next?ordered.filter(x=>!x.done&&x.row.project_day===nextBlock&&!onToday.has(x.row.id)):[];
+    const groups=new Map();
+    const mode=['all','open','solved','selected'].includes(filter)?filter:'all';
+    for(const x of ordered){
+      if(mode==='open'&&x.done||mode==='solved'&&!x.done||mode==='selected'&&!onToday.has(x.row.id))continue;
+      const key=x.row.project_day??null;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(x);
+    }
+    const blockLabel=n=>n==null?tr('Ohne Block','Unassigned'):tr('Tag ','Day ')+n;
+    function todo(x){
+      const {row,task:t,done}=x;
+      return `<article class="exam-row project-row" data-search="${h([t.title,t.description].join(' ').toLowerCase())}">
+        <div><h4>${h(t.title)}</h4><small>${done?tr('Erledigt ✓','Done ✓'):tr('Offen','Open')}${onToday.has(row.id)?' · '+tr('Heute','Today'):''}${t.planned_minutes?' · '+t.planned_minutes+' min':''}${t.planned_for?' · '+dateLabel(t.planned_for):''} · ${tr('Fokuszeit','Focus time')}: ${fmtFocus(ExamSpace.focusSeconds(e.id,row.id))}</small>
+        ${t.description?`<details><summary>${tr('Beschreibung','Description')}</summary><p>${h(t.description)}</p></details>`:''}
+        ${archived?'':`<details><summary>${tr('Arbeitsblock ändern','Change work block')}</summary><form class="exam-form" data-form="project-plan-task"><input type="hidden" name="task_id" value="${h(row.id)}"><label>${tr('Tag / Block','Day / block')}<input type="number" min="1" max="366" name="project_day" value="${row.project_day??''}"></label><button class="btn outline">${tr('Speichern','Save')}</button></form></details>`}</div>
+        <div class="exam-actions">${archived?'':button(done?'project-reopen':'project-complete',done?tr('Wieder öffnen','Reopen'):tr('Erledigen','Mark done'),row.id,done?'outline':'primary')+
+          (!done?button(onToday.has(row.id)?'project-today-remove':'project-today-add',onToday.has(row.id)?tr('Von heute entfernen','Remove from today'):tr('+ Heute','+ Today'),row.id):'')+
+          (!state.active_timer&&!done&&ExamSpace.active?button('project-focus',tr('Fokus starten','Start focus'),row.id):'')}</div>
+      </article>`;
+    }
+    return `<div class="exam-grid"><div class="panel exam-work project-work">
+      <span class="eyebrow">${h(subject(e.subject_id).name)}${separator()}${tr('Projekt','Project')}${separator()}${dateLabel(e.deadline)}</span>
+      <h2>${h(e.title)}</h2>
+      <details><summary>${tr('Titel, Art oder Datum ändern','Edit title, type or date')}</summary>${editor(e)}</details>
+      ${archived?button('restore-project',tr('Projekt wiederherstellen','Restore project')):button('archive-project',tr('Projekt archivieren','Archive project'))}
+      ${!archived&&e.deadline<today?`<p class="exam-match">${tr('Abgabetermin überschritten; offene To-dos bleiben verfügbar.','Deadline passed; open to-dos remain available.')}</p>`:''}
+      ${archived?'':ExamSpace.intake(e,intakeDraft(e.id))}
+      ${archived?'':`<details class="exam-intake"><summary>+ ${tr('To-do hinzufügen','Add to-do')}</summary><form class="project-create-task" data-form="project-create-task">
+        <label>${tr('Titel','Title')}<input name="title" required maxlength="180"></label>
+        <label>${tr('Beschreibung (optional)','Description (optional)')}<textarea name="description" rows="3" maxlength="3000"></textarea></label>
+        <label>${tr('Tag / Block (optional)','Day / block (optional)')}<input type="number" name="project_day" min="1" max="366"></label>
+        <label>${tr('Geschätzte Minuten (optional)','Estimated minutes (optional)')}<input type="number" name="planned_minutes" min="1" max="100000"></label>
+        <button class="btn primary">${tr('To-do hinzufügen','Add to-do')}</button></form></details>`}
+      <p>${completed} ${tr('erledigt','done')}${separator()}${tasks.length-completed} ${tr('offen','remaining')}</p>
+      <progress aria-label="${tr('Erledigt','Done')}" value="${completed}" max="${tasks.length||1}"></progress>
+      <p>${tr('Arbeitsblöcke sind eine Reihenfolge, keine Sperre. Du kannst jederzeit spätere To-dos vorziehen. Der ursprüngliche Block bleibt erhalten.','Work blocks are a suggested sequence, not a lock. Pull future to-dos forward at any time; their original block is retained.')}</p>
+      ${!archived&&next?`<div class="project-next"><strong>${tr('Nächster offener Block','Next open block')}: ${h(blockLabel(nextBlock))}</strong>
+        ${suggested.length?button('project-next-today',tr('Offene To-dos dieses Blocks zu Heute','Add open to-dos in this block to Today')):''}</div>`:''}
+      <div class="exam-tabs">${[['all',tr('Alle','All'),tasks.length],['selected',tr('Heute','Today'),tasks.filter(x=>onToday.has(x.row.id)).length],['open',tr('Offen','Open'),tasks.length-completed],['solved',tr('Erledigt','Done'),completed]].map(([v,l,count])=>`<button class="btn outline" data-exam="filter" data-id="${v}" aria-pressed="${mode===v}">${l} (${count})</button>`).join('')}</div>
+      <input id="exam-search" type="search" value="${h(query)}" placeholder="${tr('To-dos durchsuchen','Search to-dos')}" aria-label="${tr('Suche','Search')}">
+      ${[...groups].map(([key,list])=>`<section class="project-block"><h3>${h(blockLabel(key))} <small>${list.filter(x=>x.done).length}/${list.length}</small></h3>${list.map(todo).join('')}</section>`).join('')}
+      <p id="exam-empty">${tr('Keine passenden To-dos.','No matching to-dos.')}</p></div>${archived?'':availability(e)}</div>`;
+  }
+
   function practice(e) {
     const links=new Map(e.items.map(i=>[i.task_id,i]));
     const tasks=state.tasks.filter(t=>links.has(t.id)||t.subject_id===e.subject_id).concat((state.exam_tasks||[]).filter(t=>t.exam_id===e.id));
@@ -165,7 +221,7 @@
     return `<div class="exam-grid"><div class="panel exam-work">
       <span class="eyebrow">${h(subject(e.subject_id)?.name)}${separator()}${dateLabel(e.deadline)}</span>
       <h2>${h(e.title)}</h2>
-      <details><summary>${tr('Titel oder Datum ändern','Edit title or date')}</summary>${editor(e)}</details>
+      <details><summary>${tr('Titel, Art oder Datum ändern','Edit title, type or date')}</summary>${editor(e)}</details>
       ${archived?'':ExamSpace.intake(e,intakeDraft(e.id))}
       <p>${done} ${tr('geübt','practiced')}${separator()}${chosen.length-done} ${tr('verbleibend','remaining')}</p>
       <progress aria-label="${tr('Geübt','Practiced')}" value="${done}" max="${chosen.length||1}"></progress>
@@ -201,7 +257,7 @@
     if(!selected && !archived)selected=StudyWall.preferred();
     const e=rows.find(x=>x.id===selected)||rows[0];
     if(e?.id!==selected){
-      filter=e?.items.some(item=>item.selected)?'selected':'all';
+      filter=!isProject(e)&&e?.items.some(item=>item.selected)?'selected':'all';
       query='';
     }
     selected=e?.id;
@@ -211,12 +267,12 @@
       return;
     }
     root.innerHTML=`<div class="page-heading"><div><span class="eyebrow">${tr('IN DEINEM TEMPO','AT YOUR PACE')}</span>
-      <h1>${tr('Prüfungen','Exam prep')}</h1><p>${tr('Wähle selbst, was du üben möchtest.','Choose what you want to practice.')}</p></div>
+      <h1>${tr('Prüfungen','Exam prep')}</h1><p>${tr('Prüfungen üben und Projekte erledigen.','Practice for exams and complete project to-dos.')}</p></div>
       <div class="exam-view-switch">${!archived?button('wall',tr('Lernwand','Study wall'),'','primary'):''}
       ${button('archive',archived?tr('Aktuell','Upcoming'):tr('Archiv','Archive'))}</div></div>
       ${archived?'':`<details class="panel exam-create" ${e?'':'open'}><summary>+ ${tr('Prüfung oder Abgabe','Exam or deadline')}</summary>${editor()}</details>`}
-      <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
-      ${e?practice(e):archived?tr('Noch keine vergangenen Termine.','No past dates yet.'):''}`;
+      <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}${isProject(x)?' · '+tr('Projekt','Project'):''}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
+      ${e?(isProject(e)?project(e):practice(e)):archived?tr('Noch keine vergangenen Termine.','No past dates yet.'):''}`;
     search();
   }
   window.renderExams=render;
@@ -265,17 +321,52 @@
       if(await mutate('/api/productivity/daily-plan','PATCH',{date:day,capacity_minutes:data.minutes?Number(data.minutes):null}))toast(tr('Tag gespeichert','Day saved'));
     }else if(action==='budget'){
       if(await send('budget',{week_start:monday(day),minutes:Math.round(Number(data.hours)*60)}))toast(tr('Woche gespeichert','Week saved'));
+    }else if(action==='project-create-task'||action==='project-plan-task'){
+      const form=event.target, submit=form.querySelector('button[type=submit],button:not([type])');
+      if(submit?.disabled)return;
+      if(submit)submit.disabled=true;
+      try{
+        if(await send(action,data)){filter='all';query='';render();toast(tr('To-do gespeichert','To-do saved'));}
+      }finally{if(submit)submit.disabled=false;}
     }else{
       const id=selected;
       const result=await send(action,data);
       if(!result)return;
-      selected=result.exam_id||id;archived=data.deadline<localDate(new Date());filter='all';query='';render();
+      selected=result.exam_id||id;archived=isArchived(current(),localDate(new Date()));filter='all';query='';render();
     }
   });
   root.addEventListener('click',async event=>{
     const b=event.target.closest('[data-exam]');
     if(!b)return;
     const {exam:action,id}=b.dataset;
+    if(action==='archive-project'||action==='restore-project'){
+      const id=selected;
+      if(await send(action)){selected=id;archived=action==='archive-project';filter='all';query='';render();}
+      return;
+    }
+    if(action==='project-today-add'||action==='project-today-remove'){
+      const date=localDate(new Date());
+      await send(action==='project-today-add'?'wall-add':'wall-remove',{task_id:id,date,today:date});
+      return;
+    }
+    if(action==='project-next-today'){
+      const e=current(), links=new Map(e.items.map(i=>[i.task_id,i]));
+      const open=e.wall_rows.filter(r=>!links.get(r.id)?.project_completed_at)
+        .sort((a,b)=>(a.project_day??Infinity)-(b.project_day??Infinity));
+      if(!open.length)return;
+      const date=localDate(new Date());
+      const refs=open.filter(r=>r.project_day===open[0].project_day).map(r=>[e.id,r.id]);
+      await mutate('/api/exams','POST',{action:'wall-append',refs,date,today:date});
+      return;
+    }
+    if(action==='project-focus'){
+      const e=current();
+      $('#timer-subject').value=e.subject_id;renderTimerTasks();
+      $('#timer-task').value=JSON.stringify([e.id,id]);
+      if(!$('#timer-task').value)return toast(tr('Aufgabe nicht verfügbar.','Task unavailable.'),true);
+      $('#timer-title').value=taskById(id).title.slice(0,180);
+      return timerAction('start');
+    }
     if(action==='paste-import'){
       const exam_id=selected;
       const draft=intakeDraft(exam_id);
@@ -312,12 +403,12 @@
     }
     if(action==='wall'||action==='list'){
       StudyWall.open(action==='wall'?id:null);
-      filter=current()?.items.some(item=>item.selected)?'selected':'all';query='';
+      filter=!isProject(current())&&current()?.items.some(item=>item.selected)?'selected':'all';query='';
       render();
       root.querySelector('[data-exam="'+(action==='wall'?'list':'wall')+'"]')?.focus({preventScroll:true});
     }
     else if(action==='archive'){archived=!archived;selected=null;filter='all';query='';render()}
-    else if(action==='pick'){selected=id;filter=current().items.some(item=>item.selected)?'selected':'all';query='';render()}
+    else if(action==='pick'){selected=id;filter=!isProject(current())&&current().items.some(item=>item.selected)?'selected':'all';query='';render()}
     else if(action==='filter'){filter=id;query='';render()}
     else if(action==='attempt'){
       const t=taskById(id);

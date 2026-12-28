@@ -24,3 +24,18 @@ test('only practice prompts ask for attempt-specific evidence',()=>{
   assert.match(review.buildReviewPrompt({practiceAttempt:true},'de'),/ersten falschen Schritt/);
   assert.doesNotMatch(review.buildReviewPrompt({},'en'),/this attempt only/);
 });
+
+test('project planning and explicit archive are independent of the deadline',()=>{
+  const projects=[{kind:'project',deadline:'2020-01-01'},{kind:'project',deadline:'2099-01-01',project_archived:true}];
+  assert.deepEqual(visibleExams(projects,'2027-01-01',false),[projects[0]]);
+  assert.deepEqual(visibleExams(projects,'2027-01-01',true),[projects[1]]);
+  const wizard=require('../static/import_wizard.js');
+  for(const lang of ['de','en']){
+    const prompt=wizard.projectPrompt({id:'mathe'},lang,'2027-01-31');
+    assert.match(prompt,/project_day/);
+    assert.match(prompt,/mathe/);
+    assert.match(prompt,/2027-01-31/);
+    assert.match(prompt,/To-do|to-do/);
+    assert.doesNotMatch(wizard.examPrompt({id:'mathe'},lang),/project_day/);
+  }
+});

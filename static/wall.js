@@ -175,12 +175,13 @@ window.StudyWall = (() => {
     for (const row of exam.wall_rows) {
       const task = taskById(row.id);
       const members = row.members.map(id=>items.get(id));
-      const done = members.every(i=>i.done);
-      const practiced = members.every(i=>i.attempts.length);
-      const manual = exam.wall?.groups?.[row.id];
+      const project=exam.kind==='project';
+      const done = members.every(i=>project?!!i.project_completed_at:i.done);
+      const practiced = !project&&members.every(i=>i.attempts.length);
+      const manual = project?undefined:exam.wall?.groups?.[row.id];
       const group = manual ?? row.source;
-      const entry = {id:ref(exam.id,row.id),context,title:task.title,manual,group,done,practiced,
-        partial:!practiced && members.some(i=>i.attempts.length)};
+      const entry = {id:ref(exam.id,row.id),context,title:task.title,manual,group,done,practiced,project,
+        partial:!project&&!practiced && members.some(i=>i.attempts.length)};
       byId.set(entry.id,entry);
       if(!groups.has(group)) groups.set(group,[]);
       groups.get(group).push(entry);
@@ -191,14 +192,14 @@ window.StudyWall = (() => {
     return `<button type="button" data-wall="${action}" data-key="${h(id)}" title="${h(label)}"
       aria-label="${h(label)}" ${disabled?'disabled':''}>${symbol}</button>`;
   }
-  const heading = group => group || tr('Ohne Woche','Unassigned');
+  const heading = group => /^Day \d+$/.test(group)?tr('Tag ','Day ')+group.slice(4):group || tr('Ohne Woche','Unassigned');
   function line(row, ids, daily=false) {
     const {id,title,group,manual,done,practiced,partial} = row;
     const pos = ids.indexOf(id);
     const description = row.context.label+' / '+heading(group)+' / '+title;
     const action = done ? 'retry' : 'mark';
-    const label = done ? tr('Erneut öffnen','Retry') : tr('Als geübt markieren','Mark practiced');
-    const status = done ? tr('Geübt','Practiced') : practiced ? tr('Wieder offen','Open again') :
+    const label = done ? (row.project?tr('Wieder öffnen','Reopen'):tr('Erneut öffnen','Retry')) : row.project?tr('Erledigen','Mark done'):tr('Als geübt markieren','Mark practiced');
+    const status = done ? (row.project?tr('Erledigt','Done'):tr('Geübt','Practiced')) : practiced ? tr('Wieder offen','Open again') :
       partial ? tr('Teilweise geübt','Partly practiced') : tr('Offen','Open');
     const add = pos<0 ? tr('Auf den Tageszettel','Add to day note') : tr('Vom Tageszettel nehmen','Remove from day note');
     const titleButton = `<button type="button" class="wall-title" data-wall="${action}" data-key="${h(id)}"
@@ -225,6 +226,7 @@ window.StudyWall = (() => {
       ${control('up',id,'↑',tr('Nach oben','Move up')+' — '+description,pos===0)}
       ${control('down',id,'↓',tr('Nach unten','Move down')+' — '+description,pos===ids.length-1)}
       ${remove}</div></li>`;
+    if(editing&&row.project)return `<li class="wall-line">${h(title)} <small>${tr('Block in der Projektliste ändern','Change block in the project list')}</small></li>`;
     if(editing) return `<li class="wall-edit"><form data-key="${h(id)}">
       <label>${h(title)}<input list="wall-labels" maxlength="48" placeholder="${tr('Ohne Woche','Unassigned')}" value="${h(group)}"></label>
       <button type="submit">${tr('Speichern','Save')}</button>
@@ -257,7 +259,7 @@ window.StudyWall = (() => {
   function progressView(rows) {
     const subjects=new Map();
     for(const row of rows){
-      const id=row.context.exam.subject_id;
+      const id=row.project?"project:"+row.context.exam.id:"exam:"+row.context.exam.subject_id;
       if(!subjects.has(id))subjects.set(id,new Map());
       const weeks=subjects.get(id);
       if(!weeks.has(row.group))weeks.set(row.group,[]);
@@ -265,23 +267,25 @@ window.StudyWall = (() => {
     }
     function meter(title,entries,kind){
       const done=entries.filter(r=>r.done).length;
+      const onlyProject=entries.length>0&&entries.every(r=>r.project);
       const retry=entries.filter(r=>r.practiced&&!r.done).length;
       const partial=entries.filter(r=>r.partial).length;
       return `<div class="practice-meter ${kind}">
         <strong>${h(title)}</strong>
         <progress aria-label="${h(title)}" value="${done}" max="${entries.length||1}"></progress>
-        <span>${done} ${tr('geübt','practiced')} / ${entries.length-done} ${tr('offen','open')}
+        <span>${done} ${onlyProject?tr('erledigt','done'):tr('geübt','practiced')} / ${entries.length-done} ${tr('offen','open')}
         ${retry?`<small>${retry} ${tr('davon wieder offen','reopened')}</small>`:''}
         ${partial?`<small>${partial} ${tr('davon teilweise geübt','partly practiced')}</small>`:''}</span>
       </div>`;
     }
     return `<section class="practice-report">
-      <h2>${tr('Übungsfortschritt','Practice progress')}</h2>
+      <h2>${rows.some(r=>r.project)?tr('Arbeitsfortschritt','Work progress'):tr('Übungsfortschritt','Practice progress')}</h2>
       <p>${tr('Jede Hauptaufgabe zählt einmal pro Prüfung. Wiederholungen zählen als offen. Die Balken zeigen Übung, keine Bewertung.',
-        'Each main exercise counts once per exam. Retries count as open. Bars show practice, not mastery.')}</p>
-      ${meter(tr('Gesamt','Overall'),rows,'overall')}
+        'Each main exercise counts once per exam. Retries count as open. Bars show practice, not mastery.') } ${rows.some(r=>r.project)?tr('Projekt-To-dos werden separat als erledigt gezählt.','Project to-dos count separately as done.'):''}</p>
+      ${meter(tr('Gesamt','Overall'),rows.filter(r=>!r.project),'overall')}
+      ${rows.some(r=>r.project)?meter(tr('Projekte','Projects'),rows.filter(r=>r.project),'overall-project'):''}
       <div class="practice-subjects">${[...subjects].map(([id,weeks])=>`
-        <section>${meter(subject(id).name,[...weeks.values()].flat(),'course')}
+        <section>${meter(id.startsWith('project:')?rows.find(r=>r.context.exam.id===id.slice(8)).context.label:subject(id.slice(5)).name,[...weeks.values()].flat(),'course')}
         ${[...weeks].sort(([a],[b])=>Number(!a)-Number(!b)||a.localeCompare(b,StudyI18n.locale(),{numeric:true}))
           .map(([group,list])=>meter(heading(group),list,'sheet')).join('')}</section>`).join('')}</div>
       </section>`;
@@ -349,7 +353,7 @@ window.StudyWall = (() => {
       ${draft?`<div class="wall-guide">${tr('Zeilen antippen, auch in anderen Fächern. Speichern ergänzt den Tageszettel in deiner Reihenfolge.','Tap rows across subjects. Save appends them to the day note in your chosen order.')}</div>`:`
       <div class="wall-guide"><span>${editing?
         tr('Blatt oder Woche eintragen. Leer speichern für „Ohne Woche“.','Enter a sheet or week. Save blank to ungroup.'):
-        tr('Mit + frei aus allen Blättern wählen. Aufgabe antippen zum Markieren, Haken zum Wiederholen.',
+        shown.some(c=>c.exam.kind==='project')?tr('Mit + Aufgaben aus beliebigen Blöcken vorziehen. Projekthaken erledigen To-dos; Prüfungshaken markieren Übung.','Use + to pull tasks from any block. Project checks complete to-dos; exam checks mark practice.'):tr('Mit + frei aus allen Blättern wählen. Aufgabe antippen zum Markieren, Haken zum Wiederholen.',
            'Pick from any sheet with +. Tap a title to highlight it or a check to retry.')}</span>
         ${control('edit','',editing?tr('Fertig','Done'):tr('Wochen zuordnen','Assign weeks'),tr('Wochen zuordnen','Assign weeks'))}
       </div>`}
