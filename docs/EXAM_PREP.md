@@ -29,7 +29,7 @@ For each exam:
 - **Import or practice again:** import new exam-specific tasks, or repeat all previously solved tasks or one source sheet in one operation.
 - **Selected:** review the resulting practice list. Deselecting an exercise preserves its past attempts.
 
-Importing exam tasks does not add them to the ordinary semester Kanban. Use a single-subject JSON file, copied from the generated GPT prompt if useful. Keep original exercise numbering and provide `source_week` only when the source states a week or sheet. The app suggests matches for same-subject titles or exercise numbers, but a match is not proof of identity. A genuinely new attempt remains possible; matching import IDs are the mechanism that prevents accidental duplicate imports.
+Importing exam tasks does not add them to the ordinary semester Kanban. Paste raw single-subject JSON or a complete fenced JSON code block and click **Import pasted JSON**. Alternatively, upload a JSON file. Both use the same validation and import only into the selected exam. Keep original exercise numbering and provide `source_week` only when the source states a week or sheet. The app suggests matches for same-subject titles or exercise numbers, but a match is not proof of identity. A genuinely new attempt remains possible; matching import IDs are the mechanism that prevents accidental duplicate imports.
 
 ![Exam import and possible matching exercises](screenshots/folio/19-exam-import.png)
 
@@ -37,7 +37,7 @@ Importing exam tasks does not add them to the ordinary semester Kanban. Use a si
 
 ### Try the demo import
 
-Restore the synthetic demo backup in an isolated instance. Under **Exam prep**, select Numerical Methods exam, expand **Import or practice again**, and upload [exam-task-import.json](../examples/exam-task-import.json). It contains three tasks: an example with the same title as an existing solved exercise, an explicitly labelled Week 5 exercise and one without week information. It targets the demo's `math` subject ID. For another account, use that account's generated import prompt instead. Reimport the same file to verify duplicate prevention.
+Restore the synthetic demo backup in an isolated instance. Under **Exam prep**, select Numerical Methods exam, expand **Import or practice again**, and paste the contents of [exam-task-import.json](../examples/exam-task-import.json) or upload the file. It contains three tasks: an example with the same title as an existing solved exercise, an explicitly labelled Week 5 exercise and one without week information. It targets the demo's `math` subject ID. For another account, use that account's generated import prompt instead. Reimport the same file to verify duplicate prevention.
 
 ## 3. The study wall
 

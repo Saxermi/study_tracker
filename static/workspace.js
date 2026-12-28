@@ -46,13 +46,19 @@ window.ExamSpace=(()=>{
   function repeatIds(e,index){
     return [...new Set(repeatGroups(e).flatMap(([,ids],i)=>index==='all'||i===Number(index)?[...ids]:[]))];
   }
-  function intake(e){
+  function intake(e,draft={}){
     const groups=repeatGroups(e);
-    return `<details class="exam-intake"><summary>${tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
+    return `<details class="exam-intake" ${draft.text||draft.error||draft.pending?'open':''}><summary>${tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
       <p>${tr('Nur für diese Prüfung. Verwende die gewohnte Aufgaben-JSON für','Only for this exam. Use the usual task JSON for')} ${h(subject(e.subject_id).name)}.</p>
       <button type="button" class="btn outline" data-exam="copy-import">${tr('GPT-Prompt kopieren','Copy GPT prompt')}</button>
       <textarea id="exam-prompt" readonly hidden aria-label="GPT prompt">${h(StudyImportWizard.examPrompt(subject(e.subject_id),StudyI18n.language))}</textarea>
-      <input type="file" accept=".json" id="exam-file" aria-label="${tr('Prüfungsaufgaben importieren','Import exam tasks')}">
+      <label for="exam-paste-json">${tr('JSON direkt einfügen','Paste JSON directly')}</label>
+      <p id="exam-paste-hint">${tr('Rohes JSON oder den vollständigen JSON-Codeblock einfügen.','Paste raw JSON or the complete JSON code block.')}</p>
+      <textarea id="exam-paste-json" rows="5" spellcheck="false" aria-describedby="exam-paste-hint" placeholder="${tr('JSON-Antwort hier einfügen …','Paste JSON response here…')}" ${draft.pending?'readonly':''}>${h(draft.text||'')}</textarea>
+      <button type="button" class="btn primary" data-exam="paste-import" ${draft.pending?'disabled':''}>${tr('JSON direkt importieren','Import pasted JSON')}</button>
+      <p id="exam-paste-status" role="status" aria-live="polite" data-error="${!!draft.error}">${h(draft.error|| (draft.pending?tr('Import läuft …','Importing…'):''))}</p>
+      <label for="exam-file">${tr('Oder JSON-Datei hochladen','Or upload a JSON file')}</label>
+      <input type="file" accept=".json" id="exam-file" aria-label="${tr('Prüfungsaufgaben importieren','Import exam tasks')}" ${draft.pending?'disabled':''}>
       ${groups.length?`<div><select id="repeat-source" aria-label="${tr('Gelöste Aufgaben','Solved tasks')}">
       <option value="all">${tr('Alle gelösten Aufgaben','All solved tasks')}</option>
       ${groups.map(([g],i)=>`<option value="${i}">${h(g||tr('Ohne Woche','Unassigned'))}</option>`).join('')}</select>

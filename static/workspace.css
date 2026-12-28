@@ -29,6 +29,11 @@
 .exam-intake { padding:12px; border:1px solid var(--line); margin:14px 0; }
 .exam-intake input { width:100%; margin:8px 0; }
 .exam-intake div { margin-top:12px; }
+.exam-intake label[for="exam-paste-json"] { margin-top:16px; }
+.exam-intake label[for="exam-file"] { margin-top:12px; }
+#exam-paste-json { box-sizing:border-box; width:100%; min-width:0; max-width:100%; resize:vertical; margin:0 0 8px; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font:13px/1.5 ui-monospace,monospace; }
+#page-exams #exam-paste-status[data-error=true] { color:var(--danger,#d65b5b); }
+#exam-paste-status:empty { display:none; }
 @media(max-width:950px){
  .space-columns,.space-columns.summary { grid-template-columns:minmax(0,1fr);gap:0; }
  .topbar .date,.topbar .crumb {display:none!important}
