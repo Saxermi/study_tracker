@@ -1,0 +1,23 @@
+name: Project browser validation
+on:
+  push:
+    branches: [feature/project-work-blocks]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - name: Chromium launcher
+        run: |
+          mkdir -p /tmp/study-browser-bin
+          ln -s "$(command -v google-chrome)" /tmp/study-browser-bin/chromium
+          echo /tmp/study-browser-bin >> "$GITHUB_PATH"
+      - name: Project end-to-end
+        run: TZ=Europe/Zurich python tests/browser_projects.py
+      - name: Full exam end-to-end
+        if: always()
+        run: TZ=Europe/Zurich python tests/browser_exams.py
