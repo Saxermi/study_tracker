@@ -1,4 +1,4 @@
-# StudyTracker 4.2
+# StudyTracker
 
 **Kostenloser, lokal laufender Lerntracker für Ubuntu/Linux** mit Kanban, eigenständigen Unteraufgaben, Zeitmessung, Pausenprotokoll und Soll-Ist-Analysen. Die Daten können in deinem privaten Polybox-/Nextcloud-Synchronisationsordner liegen. Kein Abonnement, kein Datenbankserver, keine zusätzlichen Python-Pakete.
 
@@ -7,6 +7,18 @@
 **Produktivitätsfunktionen:** [Lernzeit je Fach planen, Wochenplanung, Vorlesungen, Fokus & Erfolge](docs/PRODUCTIVITY.md) · [Wissenschaftliche Studien & Grenzen](docs/PSYCHOLOGY.md)
 
 ![StudyTracker Übersicht mit heutigen Lernzeiten](docs/screenshots/v4/01-Overview-Today.png)
+
+## Neu: Prüfungsmodus, Lernwand und Design
+
+Mit **Prüfungsmodus** neben der Sprachauswahl wechselst du zwischen Semester und Prüfungsvorbereitung. Übersicht, Heute, Woche, Kanban, Erfolge, Auswertungen und Lernhistorie folgen dem Modus. In den Prüfungen kannst du alte Aufgaben einzeln, blattweise oder alle wiederholen und separate Prüfungsaufgaben importieren. Die Lernwand zeigt farbcodierte Zettel je Fach und Woche; beliebige Aufgaben auswählen, Datum wählen und gemeinsam speichern. Markierungen für Wiederholungen verändern den ursprünglichen Semesterfortschritt nicht.
+
+**Einstellungen → Design:** Folio (Standard), Modern oder Legacy (ursprüngliches Layout). Alle Layouts unterstützen den Prüfungsmodus.
+
+![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/current/study-wall.png)
+
+[Demo-Backup herunterladen](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json) · [Sichere Installation und Demo-Anleitung (EN)](README.md#try-the-demo-without-touching-your-data) · [Ausführlicher Prüfungsleitfaden (EN)](docs/EXAM_PREP.md)
+
+**Achtung:** Das Wiederherstellen eines Backups ersetzt das aktuelle Profil. Verwende ausschliesslich einen separaten Testaccount oder eine separate Instanz für die vollständig synthetischen Daten. Die älteren Screenshots weiter unten dokumentieren frühere Versionen.
 
 ## Funktionen
 
