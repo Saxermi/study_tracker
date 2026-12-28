@@ -12,6 +12,17 @@
 
 Mit **Prüfungsmodus** neben der Sprachauswahl wechselst du zwischen Semester und Prüfungsvorbereitung. Übersicht, Heute, Woche, Kanban, Erfolge, Auswertungen und Lernhistorie folgen dem Modus. In den Prüfungen kannst du alte Aufgaben einzeln, blattweise oder alle wiederholen und separate Prüfungsaufgaben importieren. Die Lernwand zeigt farbcodierte Zettel je Fach und Woche; beliebige Aufgaben auswählen, Datum wählen und gemeinsam speichern. Markierungen für Wiederholungen verändern den ursprünglichen Semesterfortschritt nicht.
 
+### Projektmodus mit To-dos
+
+Unter **Prüfungen → + Prüfung oder Abgabe** wählst du **Art → Projekt / Abgabe**. Auch bestehende Termine lassen sich über **Titel, Art oder Datum ändern** umstellen. Ein Fach kann gleichzeitig eine Prüfung und ein Projekt haben.
+
+- **Projekt-To-dos importieren:** GPT-Prompt kopieren, die gewünschte Anzahl Arbeitsblöcke (z. B. 15 Abende à 2–4 Stunden) und die Projektbeschreibung angeben, JSON direkt einfügen oder hochladen. `project_day` bezeichnet den vorgesehenen Arbeitsblock (Ganzzahl 1–366).
+- **Vorarbeiten:** Aufgaben aus späteren Blöcken jederzeit zu **Heute** hinzufügen, Fokuszeit starten und **Erledigen**. Die ursprüngliche Blockzuordnung bleibt bestehen, ohne doppelte Aufgaben oder Zeitbuchungen.
+- To-dos einzeln hinzufügen, den Block ändern, erledigen oder wieder öffnen. Keine Übungsbewertungen nötig. Bestehende Übungsversuche und Lernzeiten bleiben erhalten.
+- Projektfortschritt erscheint separat in den Erfolgen; **Projekt archivieren** und später wiederherstellen. Eine überschrittene Deadline sperrt offene Projekt-To-dos nicht.
+
+[Beispiel-JSON](examples/project-task-import.json) · [Ausführliche Anleitung](docs/EXAM_PREP.md#project-mode)
+
 **Einstellungen → Design:** Folio (Standard), Modern oder Legacy (ursprüngliches Layout). Alle Layouts unterstützen den Prüfungsmodus.
 
 ![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/folio/20-study-wall.png)

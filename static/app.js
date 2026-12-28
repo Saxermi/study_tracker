@@ -122,11 +122,11 @@ function examReference(value){try{const pair=JSON.parse(value);if(Array.isArray(
 function examReferenceValue(row){return row?.exam_id?JSON.stringify([row.exam_id,row.exam_task_id||null]):''}
 function examSessionOptions(subjectId,{historical=null,openOnly=true}={}){
  const en=StudyI18n.language==='en', label=(de,eng)=>en?eng:de;
- const examGroups=(state.exams||[]).filter(e=>e.subject_id===subjectId&&(e.deadline>=dateKey(new Date())||!openOnly||e.id===historical?.exam_id)).map(e=>{
-   const options=[{value:JSON.stringify([e.id,null]),label:label('Freie Lernzeit für diese Prüfung','Free study for this exam')}];
+ const examGroups=(state.exams||[]).filter(e=>e.subject_id===subjectId&&((e.kind==='project'?!e.project_archived:e.deadline>=dateKey(new Date()))||!openOnly||e.id===historical?.exam_id)).map(e=>{
+   const options=[{value:JSON.stringify([e.id,null]),label:e.kind==='project'?label('Freie Projektzeit','Free project time'):label('Freie Lernzeit für diese Prüfung','Free study for this exam')}];
    const items=new Map(e.items.map(i=>[i.task_id,i]));
    for(const row of e.wall_rows||[]){
-     if(openOnly&&row.members.every(id=>items.get(id)?.done))continue;
+     if(openOnly&&row.members.every(id=>e.kind==='project'?!!items.get(id)?.project_completed_at:items.get(id)?.done))continue;
      const task=taskById(row.id);if(!task)continue;
      options.push({value:JSON.stringify([e.id,row.id]),label:[e.wall?.groups?.[row.id]??row.source,task.title].filter(Boolean).join(' · ')});
    }

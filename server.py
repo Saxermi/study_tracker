@@ -721,6 +721,8 @@ def exam_session_reference(state, body, subject_id, exam_time, existing=None, *,
             err("Aufgabe und Prüfung stimmen nicht überein.")
         unchanged = old.get("exam_id") == eid and old.get("exam_task_id") == tid
         if not (historical or unchanged):
+            if is_project(exam) and row.get("exam_id") != eid:
+                err("Aufgabe gehört nicht zu diesem Projekt.")
             # A wall row may represent selected subtasks without selecting the parent itself.
             selected = any(i["task_id"] == tid and i["selected"] for i in exam["items"])
             if not selected and tid not in wall_rows(state, exam):
@@ -808,6 +810,42 @@ def source_week(item):
     return {"source_week": txt(label, "Woche / Blatt", 48, True)}
 
 
+def is_project(exam):
+    return exam.get("kind") == "project"
+
+
+def exam_active(exam, today):
+    # Project deadlines inform planning, not availability. Archive manually.
+    return not exam.get("project_archived", False) if is_project(exam) else exam["deadline"] >= today
+
+
+def project_day(value):
+    if value is None or value == "":
+        return None
+    return number(value, "Projektblock", 1, 366)
+
+
+def original_project_day(row):
+    if "project_day" in row:
+        return row["project_day"]
+    # Existing imports often put an explicit Day/Night label in the title.
+    # Do not infer from exercise numbers, calendar dates or import order.
+    for text in (row.get("source_week", ""), row.get("title", "")):
+        match = re.search(r"(?i)\b(?:day|night|tag|nacht|block)\s*[:#-]?\s*0*(\d{1,3})\b", text or "")
+        if match and 1 <= int(match.group(1)) <= 366:
+            return int(match.group(1))
+    return None
+
+
+def project_completion(item, done):
+    if done:
+        item.setdefault("project_completed_at", None)
+        if not item["project_completed_at"]:
+            item["project_completed_at"] = iso()
+    else:
+        item["project_completed_at"] = None
+
+
 def add_agent_tasks(state, payload, exam=None):
     """Atomic, idempotent import; relationships reference stable external task IDs."""
     if not isinstance(payload, dict) or payload.get("format") != "studytracker.tasks.v1":
@@ -889,9 +927,13 @@ def add_agent_tasks(state, payload, exam=None):
                                    "tags": tag_ids})
         created = {"id": uid(), **row, "external_id": ext,
                    "created_at": iso(), "updated_at": iso(), "completed_at": None, "exercise_review": None, "exercise_review_gpt": None}
+        if "project_day" in item and not (exam and is_project(exam)):
+            err("Projektblock nur für Projektimporte.")
         if exam:
             created["exam_id"] = scope
             created.update(source_week(item))
+            if is_project(exam) and "project_day" in item:
+                created["project_day"] = project_day(item["project_day"])
         staged["tasks"].append(created)
         known_external[ext] = created
         parent_external = item.get("parent_external_id")
@@ -931,8 +973,15 @@ def exam_fields(s, data):
     deadline = due(data.get("deadline"))
     if not deadline:
         err("Datum fehlt.")
+    kind = data.get("kind", "exam")
+    if kind not in ("exam", "project"):
+        err("Ungültiger Termintyp.")
+    archived = data.get("project_archived", False)
+    if not isinstance(archived, bool):
+        err("Ungültiger Projektarchivstatus.")
     return {"title": txt(data.get("title"), "Titel", 140, True),
-            "subject_id": sid, "deadline": deadline}
+            "subject_id": sid, "deadline": deadline, **({"kind": kind} if "kind" in data else {}),
+            **({"project_archived": archived} if kind == "project" or "project_archived" in data else {})}
 
 
 # A wall is a view of the selected exam items. Only notes and manual labels
@@ -947,6 +996,16 @@ def wall_rows(state, exam, tasks=None, tags=None):
         tasks = {t["id"]: t for t in state["tasks"]}
     if tags is None:
         tags = {t["id"]: t["name"] for t in state["tags"]}
+    if is_project(exam):
+        rows = {}
+        for item in exam["items"]:
+            t = tasks[item["task_id"]]
+            if t.get("exam_id") != exam["id"]:
+                continue
+            block = original_project_day(t)
+            rows[t["id"]] = {"id": t["id"], "source": f"Day {block}" if block else "",
+                             "project_day": block, "members": [t["id"]]}
+        return rows
     rows, containers = {}, set()
     for item in exam["items"]:
         if not item["selected"]:
@@ -983,7 +1042,11 @@ def exam_import_hints(state):
     practiced = {i["task_id"] for e in state["exams"] for i in e["items"] if i["attempts"]}
     index = {}
     result = []
+    project_ids = {e["id"] for e in state["exams"] if is_project(e)}
     for t in state["tasks"]:
+        if t.get("exam_id") in project_ids:
+            result.append(dict(t))
+            continue
         normalized = unicodedata.normalize("NFKC", t["title"]).casefold()
         title = " ".join(re.findall(r"[^\W_]+", normalized))
         # Require a compound exercise number. A lone 7 is too ambiguous.
@@ -1065,7 +1128,9 @@ def change_wall(state, exam, body):
         members = set(rows[key]["members"])
         items = [i for i in exam["items"] if i["task_id"] in members]
         for item in items:
-            if action == "wall-mark" and not item["done"]:
+            if is_project(exam):
+                project_completion(item, action == "wall-mark")
+            elif action == "wall-mark" and not item["done"]:
                 record_exam_attempt(item, {})
             elif action == "wall-retry":
                 item["done"] = False
@@ -1095,7 +1160,7 @@ def change_wall(state, exam, body):
         # Legacy clients move inside a single exam. A filtered view swaps
         # only the visible neighbours, leaving hidden notes in their slots.
         local_day = due(body.get("today"))
-        visible = {e["id"] for e in state["exams"] if local_day and e["deadline"] >= local_day}
+        visible = {e["id"] for e in state["exams"] if local_day and exam_active(e, local_day)}
         if body.get("all_subjects") is not True:
             visible = {exam["id"]}
         indices = [i for i, pair in enumerate(order) if pair[0] in visible]
@@ -1116,7 +1181,7 @@ def append_wall_selection(state, body):
     refs = body.get("refs")
     if not day or not today or not isinstance(refs, list) or not 1 <= len(refs) <= 5000:
         err("Ungültige Tagesauswahl.")
-    active = {e["id"]: e for e in state["exams"] if e["deadline"] >= today}
+    active = {e["id"]: e for e in state["exams"] if exam_active(e, today)}
     rows = {}
     order = dict.fromkeys(wall_order(state, day))
     # Validate every pair before changing any exam's note.
@@ -1217,7 +1282,8 @@ def restore_exams(s, rows):
                                 "self": validate_exercise_review(a.get("self")),
                                 "gpt": validate_exercise_review(a.get("gpt"))})
             exam["items"].append({**{k: item[k] for k in ("selected", "done")},
-                                  "task_id": tid, "attempts": history})
+                                  "task_id": tid, "attempts": history,
+                                  **({"project_completed_at": timestamp(item["project_completed_at"]).isoformat(timespec="seconds") if item["project_completed_at"] else None} if "project_completed_at" in item else {})})
         if "wall" in raw:
             exam["wall"] = validate_wall(raw["wall"], valid_ids)
         exams.append(exam)
@@ -1238,8 +1304,42 @@ def change_exam(s, body):
     exam = next((e for e in s["exams"] if e["id"] == body.get("exam_id")), None)
     if not exam:
         err("Prüfung nicht gefunden.", 404)
+    if action == "edit":
+        exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline"),
+                                    "kind": body.get("kind", exam.get("kind", "exam"))}))
+        return {}
+    if action in ("archive-project", "restore-project"):
+        if not is_project(exam):
+            err("Kein Projekt.")
+        exam["project_archived"] = action == "archive-project"
+        return {}
+    if is_project(exam) and exam.get("project_archived"):
+        err("Projekt ist archiviert.")
     if action == "import":
         return add_agent_tasks(s, body.get("payload"), exam)
+    if action == "project-create-task":
+        if not is_project(exam):
+            err("Kein Projekt.")
+        fields = {k: body.get(k) for k in ("title", "planned_minutes", "project_day")}
+        fields["description"] = body.get("description", "")
+        fields.update(subject_id=exam["subject_id"], external_id="manual:" + uid())
+        return add_agent_tasks(s, {"format": "studytracker.tasks.v1", "batch_id": "manual:" + uid(),
+                                   "tasks": [fields]}, exam)
+    if action in ("project-complete", "project-reopen", "project-plan-task"):
+        if not is_project(exam):
+            err("Kein Projekt.")
+        t = task(s, body.get("task_id"))
+        item = next((i for i in exam["items"] if i["task_id"] == t["id"]), None)
+        if not item or t.get("exam_id") != exam["id"]:
+            err("Unpassende Projektaufgabe.")
+        if action == "project-plan-task":
+            t["project_day"] = project_day(body.get("project_day"))
+            t["updated_at"] = iso()
+        else:
+            project_completion(item, action == "project-complete")
+        return {}
+    if is_project(exam) and action in ("practice-again", "select", "remove", "retry", "attempt"):
+        err("Projektaufgaben werden als To-dos erledigt, nicht als Übungsversuche.")
     if action == "practice-again":
         ids = body.get("task_ids")
         if not isinstance(ids, list) or not 1 <= len(ids) <= 5000:
@@ -1258,9 +1358,6 @@ def change_exam(s, body):
                 link = {"task_id": tid, "attempts": []}
                 exam["items"].append(link)
             link.update(selected=True, done=False)
-        return {}
-    if action == "edit":
-        exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline")}))
         return {}
     if isinstance(action, str) and action.startswith("wall-"):
         return change_wall(s, exam, body)
@@ -1664,7 +1761,7 @@ def validate_backup(v):
         # Validate parent links in a second pass: the parent may occur later in JSON.
         fields = task_fields(s, {**tr, "parent_id": None})
         scope = {"exam_id": txt(tr["exam_id"], "Prüfung", 80, True)} if tr.get("exam_id") else {}
-        s["tasks"].append({"id": tid, **scope, **source_week(tr), **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
+        s["tasks"].append({"id": tid, **scope, **source_week(tr), **({"project_day": project_day(tr["project_day"])} if "project_day" in tr else {}), **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
                            "created_at": timestamp(tr.get("created_at", iso())).isoformat(timespec="seconds"),
                            "updated_at": timestamp(tr.get("updated_at", iso())).isoformat(timespec="seconds"),
                            "completed_at": timestamp(tr["completed_at"]).isoformat(timespec="seconds") if tr.get("completed_at") else None,

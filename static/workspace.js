@@ -47,11 +47,12 @@ window.ExamSpace=(()=>{
     return [...new Set(repeatGroups(e).flatMap(([,ids],i)=>index==='all'||i===Number(index)?[...ids]:[]))];
   }
   function intake(e,draft={}){
-    const groups=repeatGroups(e);
-    return `<details class="exam-intake" ${draft.text||draft.error||draft.pending?'open':''}><summary>${tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
-      <p>${tr('Nur für diese Prüfung. Verwende die gewohnte Aufgaben-JSON für','Only for this exam. Use the usual task JSON for')} ${h(subject(e.subject_id).name)}.</p>
+    const project=e.kind==='project';
+    const groups=project?[]:repeatGroups(e);
+    return `<details class="exam-intake" ${draft.text||draft.error||draft.pending?'open':''}><summary>${project?tr('Projekt-To-dos importieren','Import project to-dos'):tr('Aufgaben importieren oder wiederholen','Import or practice again')}</summary>
+      <p>${project?tr('Nur für dieses Projekt. Verwende To-do-JSON für','Only for this project. Use to-do JSON for'):tr('Nur für diese Prüfung. Verwende die gewohnte Aufgaben-JSON für','Only for this exam. Use the usual task JSON for')} ${h(subject(e.subject_id).name)}.</p>
       <button type="button" class="btn outline" data-exam="copy-import">${tr('GPT-Prompt kopieren','Copy GPT prompt')}</button>
-      <textarea id="exam-prompt" readonly hidden aria-label="GPT prompt">${h(StudyImportWizard.examPrompt(subject(e.subject_id),StudyI18n.language))}</textarea>
+      <textarea id="exam-prompt" readonly hidden aria-label="GPT prompt">${h(project?StudyImportWizard.projectPrompt(subject(e.subject_id),StudyI18n.language,e.deadline):StudyImportWizard.examPrompt(subject(e.subject_id),StudyI18n.language))}</textarea>
       <label for="exam-paste-json">${tr('JSON direkt einfügen','Paste JSON directly')}</label>
       <p id="exam-paste-hint">${tr('Rohes JSON oder den vollständigen JSON-Codeblock einfügen.','Paste raw JSON or the complete JSON code block.')}</p>
       <textarea id="exam-paste-json" rows="5" spellcheck="false" aria-describedby="exam-paste-hint" placeholder="${tr('JSON-Antwort hier einfügen …','Paste JSON response here…')}" ${draft.pending?'readonly':''}>${h(draft.text||'')}</textarea>
@@ -67,7 +68,7 @@ window.ExamSpace=(()=>{
   function collect(){
     const today=dateKey(new Date()), result=[];
     for(const exam of state.exams||[]){
-      if(exam.deadline<today)continue;
+      if(StudyDeadlines.isArchived(exam,today))continue;
       const context={exam,label:subject(exam.subject_id).name};
       const onNote=exam.wall?.days?.[today]||[];
       for(const row of StudyWall.rowsFor(exam,context).byId.values()){
@@ -83,10 +84,11 @@ window.ExamSpace=(()=>{
   }
   function achievements(){
     const main=rootTasks();
-    const exams=[...new Set(rows.map(r=>r.context.exam))];
+    const exams=[...new Set(rows.map(r=>r.context.exam))], practice=rows.filter(r=>!r.project), projects=rows.filter(r=>r.project);
     return `<article class="panel space-report"><h2>${tr('Hauptaufgaben im Überblick','Main exercises at a glance')}</h2>
       ${active?'':meter(tr('Semester abgeschlossen','Semester tasks completed'),main.filter(t=>t.status==='done').length,main.length)}
-      ${meter(tr('Für Prüfungen geübt','Practiced for exams'),rows.filter(r=>r.done).length,rows.length)}
+      ${meter(tr('Für Prüfungen geübt','Practiced for exams'),practice.filter(r=>r.done).length,practice.length)}
+      ${projects.length?meter(tr('Projekt-To-dos erledigt','Project to-dos done'),projects.filter(r=>r.done).length,projects.length):''}
       ${exams.map(e=>{const list=rows.filter(r=>r.context.exam===e);return meter(e.title,list.filter(r=>r.done).length,list.length)}).join('')}</article>`;
   }
   function hours(){
@@ -115,7 +117,7 @@ window.ExamSpace=(()=>{
       <strong>${h(r.title)}</strong>
       <small data-exam-focus-seconds="${(examSeconds.get(r.id)||0)}">${tr('Fokuszeit','Focus time')} · ${fmt((examSeconds.get(r.id)||0))}</small>
       ${r.practiced&&!r.done?`<small>↻ ${tr('Wieder offen','Open again')}</small>`:''}
-      <div><button data-space="${r.done?'retry':'mark'}" data-ref="${h(r.id)}">${r.done?tr('Wieder öffnen','Open again'):tr('Als geübt markieren','Mark practiced')}</button>
+      <div><button data-space="${r.done?'retry':'mark'}" data-ref="${h(r.id)}">${r.done?tr('Wieder öffnen','Open again'):r.project?tr('Erledigen','Mark done'):tr('Als geübt markieren','Mark practiced')}</button>
       ${r.done?'':`<button data-space="${r.today?'remove':'add'}" data-ref="${h(r.id)}">${r.today?tr('Von heute entfernen','Remove from today'):tr('+ Heute','+ Today')}</button>`}
       ${state.active_timer||r.done?'':`<button data-space="focus" data-ref="${h(r.id)}">${tr('Fokus starten','Start focus')}</button>`}</div></article>`;
   }
@@ -129,14 +131,14 @@ window.ExamSpace=(()=>{
     const open=rows.filter(r=>!r.done),done=rows.filter(r=>r.done);
     const note=lane(tr('Mein Tageszettel','My day note'),daily);
     switch(currentPage){
-      case 'board':return `<div class="space-columns">${lane(tr('Offen','Open'),open.filter(r=>!r.today))}${lane(tr('Heute','Today'),daily.filter(r=>!r.done))}${lane(tr('Geübt','Practiced'),done)}</div>`;
+      case 'board':return `<div class="space-columns">${lane(tr('Offen','Open'),open.filter(r=>!r.today))}${lane(tr('Heute','Today'),daily.filter(r=>!r.done))}${lane(tr('Erledigt / geübt','Done / practiced'),done)}</div>`;
       case 'today':return note;
       case 'week':return Array.from({length:7},(_,i)=>{
         const d=weekStart();d.setDate(d.getDate()+i);
         const day=dateKey(d),list=rows.filter(r=>r.context.exam.wall?.days?.[day]?.includes(JSON.parse(r.id)[1]));
         return list.length?lane(formatDate(d),list):'';
       }).join('')||tr('Noch keine Tageszettel diese Woche.','No notes this week yet.');
-      case 'done':return achievements()+lane(tr('Geübt','Practiced'),done);
+      case 'done':return achievements()+lane(tr('Erledigt / geübt','Done / practiced'),done);
       case 'insights':return hours()+achievements();
       default:return `<div class="space-columns summary">${note}${achievements()}</div>`;
     }
@@ -199,5 +201,5 @@ window.ExamSpace=(()=>{
     await mutate('/api/exams','POST',{action:'wall-'+action,exam_id,task_id,date:day,today:day});
     b.disabled=false;
   });
-  return {get active(){return active},matches,prepare,render,refreshTime,intake,repeatIds};
+  return {get active(){return active},matches,prepare,render,refreshTime,intake,repeatIds,focusSeconds:(eid,tid)=>examSeconds.get(JSON.stringify([eid,tid]))||0};
 })();

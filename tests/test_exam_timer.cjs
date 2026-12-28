@@ -64,3 +64,16 @@ test('historical exam assignment remains selectable after task removal',()=>{
  assert.match(html,/Historical/);
  assert.ok(html.includes('&quot;e1&quot;,&quot;a&quot;'));
 });
+
+test('project timer offers open project items independently of practice history',()=>{
+ const {c,state}=setup();
+ state.exams[0].kind='project';
+ state.exams[0].deadline='2020-01-01';
+ state.exams[0].items[0].done=true;
+ state.exams[0].items[1].project_completed_at='2027-01-01T12:00:00Z';
+ const html=c.examSessionOptions('mathe');
+ assert.ok(html.includes('&quot;e1&quot;,&quot;a&quot;'));
+ assert.ok(!html.includes('&quot;e1&quot;,&quot;b&quot;'));
+ state.exams[0].project_archived=true;
+ assert.ok(!c.examSessionOptions('mathe').includes('&quot;e1&quot;'));
+});

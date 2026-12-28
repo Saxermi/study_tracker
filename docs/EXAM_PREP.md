@@ -18,7 +18,19 @@ A timer retains the mode it started in. The mode does not move or delete your ta
 
 ## 1. Define an exam or deadline
 
-Open **Exam prep** and expand the exam/deadline form. Select the course, enter a name and set the date. Add one exam per course, or multiple deadlines when appropriate. A deadline can also represent a project. Dates are local calendar dates, not automatic study schedules. After the deadline, the exam moves to **Archive**; edit the date there if you need to bring it back.
+Open **Exam prep** and expand the exam/deadline form. Select the course, enter a name and set the date. Add one exam per course, or multiple deadlines when appropriate. Select the type **Exam** or **Project / deliverable**. Dates are local calendar dates, not automatic study schedules. After the deadline, an exam moves to **Archive**; edit its date if you need to bring it back. Projects remain actionable until manually archived.
+
+## Project mode
+
+Choose **Project / deliverable** when creating a deadline, or change the type of an existing deadline. This keeps the same project ID, task IDs and recorded sessions. The project list includes its previously imported to-dos, even those previously deselected for exam practice. Old exam attempts stay in the profile but do not count as project completion. Regular semester tasks are not modified.
+
+1. Copy the **project-specific GPT prompt** under **Import project to-dos**. Describe the project, required deliverables, number of work blocks and estimated time per block. Paste the returned raw or fenced JSON into the panel. File upload still works.
+2. `project_day` is an optional ordinal day/block (1–366, or null). Several independent to-dos can share a day. Use stable `external_id` values and one object per actionable step. A block is never an unlock date. Actual calendar dates can be added to `planned_for` when explicitly known; no date is inferred. Existing imports with explicit Day/Night/Tag/Nacht/Block labels can be grouped without reimporting. The work-block field may be edited manually.
+3. Use the **next open block** shortcut to add its unfinished to-dos to Today, or select any future task with **+ Today**. The day note tracks actual work, the block tracks original intent. Complete a future task early and it remains marked done when its originally planned block comes up.
+4. **Start focus** links a session to the selected project to-do. **Mark done** (or the check on the study wall/Kanban) records completion, not a practice attempt; **Reopen** clears only that completion mark. Reimporting the same IDs leaves completion and focus sessions unchanged. Accomplishments count project completion separately from practice.
+5. Add manual to-dos with **+ Add to-do**. You may change each task's intended block. **Archive project** makes it read-only and removes it from active work lists, without deleting anything. **Restore project** returns it to active work. Past due projects remain open unless manually archived.
+
+[Example project-task JSON](../examples/project-task-import.json) targets the synthetic demo's `math` subject ID. To try it, create a project against that subject in an isolated demo account, import the example, complete both Day 2 tasks, then pull Day 3 forward to Today and complete it. Reimporting the example must skip every duplicate.
 
 ## 2. Build your practice list
 

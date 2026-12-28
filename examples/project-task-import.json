@@ -1,0 +1,30 @@
+{
+  "format": "studytracker.tasks.v1",
+  "batch_id": "synthetic-project-workblocks",
+  "tasks": [
+    {
+      "external_id": "demo-project:day2:analysis",
+      "subject_id": "math",
+      "title": "Verify input data",
+      "description": "Check missing values and write a short validation note.",
+      "project_day": 2,
+      "planned_minutes": 45
+    },
+    {
+      "external_id": "demo-project:day2:baseline",
+      "subject_id": "math",
+      "title": "Run a baseline experiment",
+      "description": "Save the run configuration and metrics.",
+      "project_day": 2,
+      "planned_minutes": 90
+    },
+    {
+      "external_id": "demo-project:day3:report",
+      "subject_id": "math",
+      "title": "Draft results section",
+      "description": "Summarize the baseline results and limitations.",
+      "project_day": 3,
+      "planned_minutes": 60
+    }
+  ]
+}
