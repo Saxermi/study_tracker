@@ -68,7 +68,7 @@ def capture(output):
                 def shot(name, *, full=False, locator=None):
                     expect(page.locator("html")).to_have_attribute("lang", "en")
                     page.evaluate("document.fonts.ready")
-                    page.wait_for_function("!document.querySelector('#toast').classList.contains('show')", timeout=6500)
+                    expect(page.locator("#toast.show")).to_have_count(0, timeout=6500)
                     page.wait_for_timeout(250)
                     dest = output/(name+".png")
                     if locator is None:
