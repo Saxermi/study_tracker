@@ -133,6 +133,7 @@ def capture(output):
                 page.click('[data-productivity-timer-action="break-start"]')
                 shot("09-break")
                 page.click('[data-productivity-timer-action="break-end"]')
+                page.wait_for_timeout(1300)  # allow a nonzero focus interval at second precision
                 page.click('[data-productivity-timer-action="stop"]')
                 expect(page.locator("#productivity-focus-overlay")).to_be_hidden()
 
