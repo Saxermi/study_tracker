@@ -83,7 +83,7 @@ def exercise(page, url):
     page.wait_for_selector('[data-productivity-timer-action=pause]')
     page.wait_for_timeout(1200)
     page.click('[data-productivity-timer-action=stop]')
-    page.wait_for_function('state.active_timer === null')
+    expect(row('Task C').locator('[data-exam=project-focus]')).to_be_visible()
     nav('exams')
     row('Task C').locator('[data-exam=project-complete]').click()
     expect(row('Task C')).to_contain_text('Done')
