@@ -6,7 +6,7 @@
 **Agent-Anleitungen:** [Deutsch](AGENTS.de.md) · [English](AGENTS.md)  
 **Produktivitätsfunktionen:** [Lernzeit je Fach planen, Wochenplanung, Vorlesungen, Fokus & Erfolge](docs/PRODUCTIVITY.md) · [Wissenschaftliche Studien & Grenzen](docs/PSYCHOLOGY.md)
 
-![StudyTracker Übersicht mit heutigen Lernzeiten](docs/screenshots/v4/01-Overview-Today.png)
+![StudyTracker Übersicht mit heutigen Lernzeiten](docs/screenshots/folio/01-overview.png)
 
 ## Neu: Prüfungsmodus, Lernwand und Design
 
@@ -14,11 +14,11 @@ Mit **Prüfungsmodus** neben der Sprachauswahl wechselst du zwischen Semester un
 
 **Einstellungen → Design:** Folio (Standard), Modern oder Legacy (ursprüngliches Layout). Alle Layouts unterstützen den Prüfungsmodus.
 
-![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/current/study-wall.png)
+![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/folio/20-study-wall.png)
 
 [Demo-Backup herunterladen](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json) · [Sichere Installation und Demo-Anleitung (EN)](README.md#try-the-demo-without-touching-your-data) · [Ausführlicher Prüfungsleitfaden (EN)](docs/EXAM_PREP.md)
 
-**Achtung:** Das Wiederherstellen eines Backups ersetzt das aktuelle Profil. Verwende ausschliesslich einen separaten Testaccount oder eine separate Instanz für die vollständig synthetischen Daten. Die älteren Screenshots weiter unten dokumentieren frühere Versionen.
+**Achtung:** Das Wiederherstellen eines Backups ersetzt das aktuelle Profil. Verwende ausschliesslich einen separaten Testaccount oder eine separate Instanz für die vollständig synthetischen Daten. Die aktualisierten Bildschirmfotos zeigen das englische Folio-Design.
 
 ## Funktionen
 
@@ -45,9 +45,9 @@ Mit **Prüfungsmodus** neben der Sprachauswahl wechselst du zwischen Semester un
 
 ### Neu in Version 4
 
-![Kanban mit Aufgabenarchiv](docs/screenshots/v4/03-Kanban-Archive.png)
+![Kanban mit Aufgabenarchiv](docs/screenshots/folio/07-archive.png)
 
-*Neue Ansichten:* [Übersicht heute](docs/screenshots/v4/01-Overview-Today.png) · [Heute](docs/screenshots/v4/02-Today.png) · [Kanban-Archiv](docs/screenshots/v4/03-Kanban-Archive.png) · [Kategorieauswertung](docs/screenshots/v4/04-Insights-Categories.png) · [Englischer Dark Mode](docs/screenshots/v4/05-Insights-Dark-English.png) · [Schmale Dark-Mode-Ansicht](docs/screenshots/v4/06-Mobile-Dark.png) · [Tooltip](docs/screenshots/v4/07-Tooltip-Dark.png).
+[Vollständige aktuelle Bildergalerie (englisches Folio)](docs/SCREENSHOTS.md).
 
 **Kategorien:** Beim Timer und beim manuellen Erfassen/Bearbeiten einer Lerneinheit gibt es ein eigenes Feld *Kategorie*. Im JSON wird die Tag-ID als `category_tag_id` gespeichert. Sonstige Tags bleiben erhalten; pro Session wird die Fokuszeit genau **einer** Kategorie zugeordnet. Bei alten Sessions ohne Feld dient der erste Tag als Rückfallwert. Nicht kategorisierte Lernzeit bleibt sichtbar. Neue und bestehende Profile erhalten einmalig die Tags *Vorlesung* und *Videos* neben *Übungen* (anschließend frei bearbeitbar). Ein gewählter Timer-Kategoriewert ersetzt die automatische Standardkategorie aus der Aufgabe.
 
@@ -58,7 +58,7 @@ Mit **Prüfungsmodus** neben der Sprachauswahl wechselst du zwischen Semester un
 
 ### Lernzeit nach Uhrzeit
 
-![Lernzeit-Heatmap auf Deutsch](docs/screenshots/v4/08-Heatmap-DE.png)
+![Auswertungen im englischen Folio-Design](docs/screenshots/folio/12-insights.png)
 
 Unter **Auswertungen → Deine Lernzeiten nach Uhrzeit** wählst du **letzte 24 Stunden**, **letzte 48 Stunden**, **typische Woche (Durchschnitt pro aktiver Woche)** oder **Wochenmuster (Gesamt über alle erfassten Wochen)**. Mit dem Fachfilter darüber kannst du beispielsweise NumCSE betrachten. Eine Vorlesung am Freitag von 08:00 bis 10:00 wird in den Freitagsfeldern angezeigt. Vier insgesamt geleistete Stunden zwischen 01:00 und 02:00 werden in der Gesamtansicht addiert. Hover oder Tastaturfokus zeigen die Dauer an. Der Wochendurchschnitt wird durch die Anzahl der Kalenderwochen **mit erfasster Lernzeit** geteilt; die Ansichten für 24/48 Stunden verwenden ein gleitendes Zeitfenster mit ggf. angefangener erster/letzter Stunde. Zeitzone ist die lokale Browser-Zeitzone. Pausen zählen nicht.
 
@@ -66,10 +66,7 @@ Neue Timer-Sessions speichern `focus_intervals` (ISO-8601-Zeitpaare in UTC), dam
 
 ### Screenshots
 
-[Dashboard](docs/screenshots/01-Dashboard.png) · [Kanban mit Unteraufgaben](docs/screenshots/02-Kanban.png) · [Unteraufgabe bearbeiten](docs/screenshots/03-Subtask.png) · [Heute](docs/screenshots/04-Today.png) · [Auswertungen](docs/screenshots/05-Insights.png) · [Semester](docs/screenshots/06-Semesters.png) · [Farbauswahl](docs/screenshots/07-Colors.png) · [Einstellungen](docs/screenshots/08-Settings.png) · [Englisch](docs/screenshots/09-Settings-English.png) · [Dark Mode](docs/screenshots/10-Kanban-Dark.png) · [Timer](docs/screenshots/11-Timer-Dark.png) · [Schmales Display](docs/screenshots/12-Mobile.png)
- · [Laufende Pause](docs/screenshots/13-Break-Dark.png) · [Lernhistorie](docs/screenshots/14-History-Dark.png)
-
-> Die Screenshots wurden mit Beispieldaten und einer **simulierten Browser-API** erstellt. Die reale Python-Schnittstelle wurde gesondert getestet; ein vollständiger Browser-zu-Localhost-Test war in der Testumgebung blockiert.
+[Alle Funktionen im aktuellen englischen Folio-Design](docs/SCREENSHOTS.md), einschliesslich Prüfungsvorbereitung, Lernwand, Modern und Legacy im Vergleich. Die Bildschirmfotos zeigen die reale Anwendung mit synthetischen Beispieldaten.
 
 ## Installation unter Ubuntu
 
