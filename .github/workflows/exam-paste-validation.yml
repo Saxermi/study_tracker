@@ -1,0 +1,18 @@
+name: Exam paste browser validation
+on:
+  push:
+    branches: [fix/exam-json-paste]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - name: Run browser regression
+        run: |
+          mkdir -p /tmp/study-browser-bin
+          ln -s "$(command -v google-chrome)" /tmp/study-browser-bin/chromium
+          PATH="/tmp/study-browser-bin:$PATH" TZ=Europe/Zurich python tests/browser_exams.py
