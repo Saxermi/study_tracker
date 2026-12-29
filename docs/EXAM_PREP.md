@@ -53,7 +53,11 @@ Restore the synthetic demo backup in an isolated instance. Under **Exam prep**, 
 
 ## 3. The study wall
 
-![Colour-coded study wall with a daily note and reopened task](screenshots/folio/20-study-wall.png)
+![Colour-coded study wall with a daily note and reopened task](screenshots/folio/35-wall-numbers.png)
+
+**Numbers** is the default. Several weeks or project blocks share a note. Select a number to read the task and its parts. During **Select exercises**, tapping the number instead toggles the draft. The day note and suggestions also keep titles hidden. The [**With titles** view](screenshots/folio/36-wall-titles.png) includes **Assign weeks**. Each browser remembers the view per account when local storage is available.
+
+A printed number such as 6-10 or 11.4 comes from the exercise title. **#3** means third in the block, including slots for temporarily deselected tasks. A small superscript distinguishes separate tasks sharing a number in one block. These labels are independent of attempt counts. A lock marks an unmet prerequisite. **Surprise me** skips it, while independent later blocks remain available.
 
 Use **All subjects** to see the papers for every active exam together. Each subject is colour coded. The groups reflect explicit source weeks/sheets; use **Assign weeks** to override a group or return it to its source label. Unlabelled tasks appear under Unassigned. Main exercises count once, even if they have linked parts.
 
@@ -61,7 +65,7 @@ Use **All subjects** to see the papers for every active exam together. Each subj
 2. Click **Select exercises**. Click rows in any order and mix subjects as you like. No automatic scheduling happens and nothing is saved until you choose **Save selection**.
 3. Choose **Today**, **Tomorrow** or another date, then save once. The ordered day note is your working shortlist. Cancel discards the unsaved draft.
 4. Use the arrows to rearrange the note or the minus button to remove an exercise from that day's note. Removing it does not delete the exercise. **Surprise me** suggests a task but adds nothing until you select it.
-5. Mark an exercise as practised by clicking its title. A green highlight appears on the wall and day note; an unrated exam attempt is recorded. A repeat makes it open again while retaining prior attempts.
+5. Mark an exercise as practised using its box, or click its title in **With titles**. A green highlight appears on the wall and day note; an unrated exam attempt is recorded. A repeat makes it open again while retaining prior attempts.
 
 ![Today's exam practice note](screenshots/folio/23-exam-today.png)
 

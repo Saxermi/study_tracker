@@ -1115,8 +1115,39 @@ def exam_import_hints(state):
     return result
 
 
+# A bare number must lead the title. Explicit exercise labels may follow a
+# course or block prefix. Do not pick arbitrary numbers out of topic prose.
+WALL_NUMBER = re.compile(
+    r"(?i)(?:^#?|\b(?:problem|exercise|aufgabe|task|question|frage|q|nr\.?)\s*[:#]?\s*)"
+    r"(\d{1,3}(?:[.\-–]\d+)*)(?!\w|\.\d)")
+
+
+def number_wall_rows(state, exam, tasks, tags, rows):
+    # Keep slots for deselected exercises so a retry, filter or temporary
+    # deselection never renumbers its neighbours. Nothing goes into backups.
+    catalog = rows
+    if not is_project(exam) and any(not i["selected"] for i in exam["items"]):
+        all_items = [dict(i, selected=True) for i in exam["items"]]
+        catalog = wall_rows(state, dict(exam, items=all_items), tasks, tags)
+    groups = exam.get("wall", {}).get("groups", {}) if not is_project(exam) else {}
+    positions, occurrences = {}, {}
+    for tid, entry in {**catalog, **rows}.items():
+        group = groups.get(tid, entry["source"])
+        positions[group] = positions.get(group, 0) + 1
+        match = WALL_NUMBER.search(tasks[tid]["title"])
+        number = match[1] if match else f'#{positions[group]}'
+        occurrences.setdefault((group, number), []).append(tid)
+    for (_, number), ids in occurrences.items():
+        for n, tid in enumerate(ids, 1):
+            if tid in rows:
+                rows[tid]["number"] = number
+                if len(ids) > 1:
+                    rows[tid]["occurrence"] = n
+
+
 def wall_with_readiness(state, exam, tasks, tags):
     rows = wall_rows(state, exam, tasks, tags)
+    number_wall_rows(state, exam, tasks, tags, rows)
     blocked = blocked_tasks(exam, tasks)
     for row in rows.values():
         if blocked.intersection(row["members"] + [row["id"]]):

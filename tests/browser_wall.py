@@ -49,11 +49,53 @@ def exercise(page, url):
     tasks = [dict(external_id=str(i), subject_id='mathe',
                   title=f'Problem {i//3+1}-{i%3+1} · {topics[i%3]}',
                   source_week=f'Week {i//3+1}') for i in range(24)]
+    tasks[1]['title']='Problem 1-1 · Other topic'
+    tasks[2]['title']='No number here'
+    tasks[3]['title']='11.4 Hidden topic'
+    tasks[4]['title']='Problem 6-10 Interpolation'
+    tasks[5]['depends_on']=['0']
     paste(dict(format='studytracker.tasks.v1',batch_id='wall',tasks=tasks))
     page.click('[data-exam=wall]')
+    expect(page.locator('[data-wall=numbers]')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('.number-block')).to_have_count(8)
+    assert page.locator('.paper-sheet').count()<8
+    expect(page.locator('.number-block sup')).to_have_count(2)
+    numbers=page.locator('.number-block [data-wall=reveal]')
+    expect(numbers.nth(2)).to_have_text('#3')
+    expect(numbers.nth(3)).to_have_text('11.4')
+    expect(numbers.nth(4)).to_have_text('6-10')
+    expect(numbers.nth(5)).to_contain_text('🔒')
+    numbers.first.click()
+    expect(page.locator('#modal-title')).to_contain_text('Interpolation')
+    page.click('#modal-close')
     save('.paper-sheet [data-wall=mark]')
+    expect(numbers.nth(5)).not_to_contain_text('🔒')
     save('.paper-sheet [data-wall=retry]')
     save('.paper-sheet [data-wall=add]')
+    expect(numbers.nth(5)).to_contain_text('🔒')
+    page.click('[data-wall=suggest]')
+    def blind():
+        html=page.locator('.study-wall').inner_html()
+        assert all(word not in html for word in topics+['Hidden topic','Other topic','No number here'])
+    blind()
+    page.click('[data-wall=choose]')
+    blind()
+    page.click('[data-wall=cancel]')
+    page.click('[data-wall=details]')
+    page.reload()
+    expect(page.locator('[data-wall=details]')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('.paper-sheet').first).to_contain_text('Interpolation')
+    page.set_viewport_size(dict(width=1440,height=900))
+    if os.getenv('SCREENSHOTS'):
+        page.evaluate('document.fonts.ready')
+        page.screenshot(path=Path(os.environ['SCREENSHOTS'])/'titles.png')
+    page.click('[data-wall=numbers]')
+    page.reload()
+    expect(page.locator('[data-wall=numbers]')).to_have_attribute('aria-pressed','true')
+    blind()
+    if os.getenv('SCREENSHOTS'):
+        page.evaluate('document.fonts.ready')
+        page.screenshot(path=Path(os.environ['SCREENSHOTS'])/'numbers.png')
     for design in ('folio','modern','legacy'):
         if design!='folio':
             nav('settings')

@@ -106,6 +106,9 @@ def exercise(page, url, through_import=False):
     # The original exercise is solved on the board and has a past exam
     # attempt. A retry clears the ink and retains its history.
     page.click('[data-exam=wall]')
+    expect(page.locator('[data-wall=numbers]')).to_have_text('Nummern')
+    expect(page.locator('.study-wall')).not_to_contain_text('KKT')
+    page.click('[data-wall=details]')
     expect(page.locator('.paper-sheet h2')).to_have_text("Ohne Woche")
     expect(page.locator('.paper-sheet .reopened [data-wall=mark]')).to_have_count(1)
     page.click('[data-wall=progress]')
