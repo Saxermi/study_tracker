@@ -309,10 +309,11 @@
       return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+StudyI18n.separator()+h(localDate(new Date(t.completed_at)))+
         (goals.has(t.id)?StudyI18n.separator()+'Wochenziel erreicht':'')+(used>0?StudyI18n.separator()+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
     }).join('');
+    const pile=window.ExamSpace?.stacks?.(visible.filter(t=>!t.parent_id).length,state.tasks.filter(t=>!t.parent_id&&t.status!=='done').length)||'';
     root.innerHTML=accomplishmentsEffort(week)+
       '<section class="panel accomplishments-intro"><div><span class="eyebrow">DEINE ERGEBNISSE</span><h3>'+visible.length+' abgeschlossene Ergebnisse</h3>'+
       '<p class="inside-hint">Abschlüsse werden aus deinen existierenden Aufgaben automatisch übernommen. Erledigte Unteraufgaben zählen nicht zusätzlich, wenn ihre Hauptaufgabe ebenfalls abgeschlossen ist.</p></div>'+
-      '<div class="accomplishment-filters">'+[['week','Diese Woche'],['month','30 Tage'],['all','Alle']].map(([key,label])=>'<button type="button" class="btn '+(doneRange===key?'primary':'outline')+'" data-done-range="'+key+'">'+label+'</button>').join('')+'</div></section>'+
+      '<div class="accomplishment-filters">'+[['week','Diese Woche'],['month','30 Tage'],['all','Alle']].map(([key,label])=>'<button type="button" class="btn '+(doneRange===key?'primary':'outline')+'" data-done-range="'+key+'">'+label+'</button>').join('')+'</div></section>'+pile+
       focusComparison+
       '<div class="accomplishment-list">'+(cards||'<div class="panel today-empty">Noch keine abgeschlossenen Ergebnisse im ausgewählten Zeitraum.</div>')+'</div>';
   }

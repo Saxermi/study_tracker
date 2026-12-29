@@ -161,6 +161,7 @@ function updateClock(){
  if(currentPage==='overview'&&!focusOverlayVisible()){
   const focus=timerTime('focus'),br=timerTime('break'),n=state.active_timer?.mode==='break'?br:focus;
   setText('#focus-clock',pad(Math.floor(n/3600))+':'+pad(Math.floor(n/60)%60)+':'+pad(n%60));
+  if(state.active_timer?.exam_time&&$('#paper-clock'))setText('#paper-clock',$('#focus-clock').textContent);
   setText('#focus-amount',fmt(focus));setText('#break-amount',fmt(br));
  }
  if(focusOverlayVisible())window.updateProductivityClock?.();

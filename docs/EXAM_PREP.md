@@ -148,3 +148,11 @@ Open **Import events**, copy the optional prompt and supply only the appointment
 Use 1–250 entries per paste and up to 2,000 per phase. Each entry requires a unique stable string ID and a title (1–100 characters each), a real YYYY-MM-DD within the phase and a kind of **event** or **blocked**. Supply both local times in 24-hour HH:MM order, or omit both for an all-day event. Split overnight events by date. Blocked entries are visual reminders. They never change existing study blocks. Identical repeats are skipped. Conflicting IDs, duplicate IDs within a paste, invalid fields or impossible times reject the entire batch.
 
 Run `python tests/browser_phase.py` with Chromium and Playwright. Set `SCREENSHOTS` to an existing output directory to also capture screenshots and verify the browser PDF with PyMuPDF.
+
+### Focus and progress
+
+Start focus from the Overview day note. The lined [focus note](screenshots/focus/overview.png) mirrors the existing timer and task. Exit the full-screen focus view to see it without stopping the session. The bottom of Overview shows the next five dates with entries from the latest phase or active deadlines. **Open planner** leads back to that phase.
+
+**Blocks per subject** counts each scheduled block, including repeated subjects on one day. Choose the whole phase or a month with blocks. Subjects retain their own totals even when their abbreviations match. Events, milestones, deadlines and days off add no blocks.
+
+The [Accomplishments stacks](screenshots/focus/accomplishments.png) compare finished and open main exercises and project tasks across active exams and projects. Reopening moves an exercise back to open. Repeating it does not create extra cards. In semester mode, the stacks compare main tasks completed within the selected period with currently open main tasks.

@@ -118,6 +118,7 @@ def exercise(page, url):
         page.screenshot(path=out+'/import.png')
     write('[data-phase=confirm]')
     expect(page.locator('.pc-event')).to_have_count(2)
+    expect(page.locator('.block-count b')).to_have_text(['9','0','13'])
     page.click('[data-phase=import]')
     page.fill('#pc-json',payload)
     page.click('[data-phase=preview]')
@@ -127,6 +128,7 @@ def exercise(page, url):
     page.reload()
     page.click('[data-phase=open]')
     expect(page.locator('.pc-event')).to_have_count(2)
+    expect(page.locator('.block-count b')).to_have_text(['9','0','13'])
     expect(page.locator('.pc-free')).to_have_count(4)
     if out:
         page.screenshot(path=out+'/month.png')

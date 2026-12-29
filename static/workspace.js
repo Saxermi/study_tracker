@@ -82,6 +82,24 @@ window.ExamSpace=(()=>{
     return `<div class="space-meter"><span>${h(label)}</span><strong>${n} / ${total}</strong>
       <progress aria-label="${h(label)}" value="${n}" max="${total||1}"></progress></div>`;
   }
+  function stacks(done,open){
+    const total=done+open;
+    const pile=(n,label)=>`<div><div class="paper-level" aria-hidden="true"><i style="height:${total?n*100/total:0}%"></i></div>
+      <strong>${n}</strong> ${label}</div>`;
+    return `<section class="paper-count" data-no-translate>
+      <h2>${active?tr('Aktive Prüfungen und Projekte','Active exams and projects'):tr('Hauptaufgaben · Erledigt im Zeitraum und aktuell offen','Main tasks · Completed in range and currently open')}</h2>
+      <div class="paper-pair">${pile(done,tr('Erledigt','Done'))}${pile(open,tr('Offen','Open'))}</div>
+      <p>${total?done+' / '+total+' · '+Math.round(100*done/total)+'%':tr('Keine Aufgaben','No tasks')}</p></section>`;
+  }
+  function focusNote(){
+    const timer=state.active_timer;
+    if(!timer?.exam_time)return '';
+    const exam=state.exams.find(e=>e.id===timer.exam_id);
+    const task=timer.exam_task_id&&taskById(timer.exam_task_id);
+    const mode=timer.mode==='paused'?tr('Unterbrochen','Paused'):timer.mode==='break'?tr('Pause','Break'):tr('Im Fokus','In focus');
+    return `<aside class="focus-paper"><div><small>${mode} · ${h(subject(timer.subject_id)?.name)}${exam?' / '+h(exam.title):''}</small>
+      <strong>${h(task?.title||timer.title||tr('Freies Lernen','Free study'))}</strong></div><time id="paper-clock"></time></aside>`;
+  }
   function achievements(){
     const main=rootTasks();
     const exams=[...new Set(rows.map(r=>r.context.exam))], practice=rows.filter(r=>!r.project), projects=rows.filter(r=>r.project);
@@ -138,9 +156,9 @@ window.ExamSpace=(()=>{
         const day=dateKey(d),list=rows.filter(r=>r.context.exam.wall?.days?.[day]?.includes(JSON.parse(r.id)[1]));
         return list.length?lane(formatDate(d),list):'';
       }).join('')||tr('Noch keine Tageszettel diese Woche.','No notes this week yet.');
-      case 'done':return achievements()+lane(tr('Erledigt / geübt','Done / practiced'),done);
+      case 'done':return stacks(done.length,open.length)+achievements()+lane(tr('Erledigt / geübt','Done / practiced'),done);
       case 'insights':return hours()+achievements();
-      default:return `<div class="space-columns summary">${note}${achievements()}</div>`;
+      default:return `${focusNote()}<div class="space-columns summary">${note}${achievements()}</div>`;
     }
   }
   function render(){
@@ -167,7 +185,10 @@ window.ExamSpace=(()=>{
       <button class="btn primary" data-space="wall">${tr('Lernwand','Study wall')}</button></div></div>
       ${content()}`;
     page.prepend(view);
-    if(currentPage==='overview')renderTimer();
+    if(currentPage==='overview'){
+      renderTimer();
+      page.insertAdjacentHTML('beforeend',ExamPhase.agenda());
+    }
     return true;
   }
   function refreshTime(){
@@ -185,6 +206,7 @@ window.ExamSpace=(()=>{
     const b=event.target.closest('[data-space]');
     if(!b)return;
     const action=b.dataset.space;
+    if(action==='planner')return ExamPhase.openLatest();
     if(action==='prep'||action==='wall')return openPrep(action==='wall');
     const [exam_id,task_id]=JSON.parse(b.dataset.ref);
     if(action==='focus'){
@@ -201,5 +223,5 @@ window.ExamSpace=(()=>{
     await mutate('/api/exams','POST',{action:'wall-'+action,exam_id,task_id,date:day,today:day});
     b.disabled=false;
   });
-  return {get active(){return active},matches,prepare,render,refreshTime,intake,repeatIds,focusSeconds:(eid,tid)=>examSeconds.get(JSON.stringify([eid,tid]))||0};
+  return {stacks,get active(){return active},matches,prepare,render,refreshTime,intake,repeatIds,focusSeconds:(eid,tid)=>examSeconds.get(JSON.stringify([eid,tid]))||0};
 })();
