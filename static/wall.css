@@ -52,20 +52,20 @@
   background: #fffae6a8; transform: rotate(-4deg);
   clip-path: polygon(0 0,100% 0,98% 22%,100% 38%,98% 65%,100% 100%,1% 100%,2% 75%,0 50%,2% 28%);
 }
-#page-exams .paper-board :is(h2,p,summary,small,time) { color: var(--pen) !important; }
-#page-exams .paper-board h2 { font: 400 29px/1.15 var(--hand); margin: 3px 0 9px; }
+:is(#page-exams,#page-overview) .paper-board :is(h2,p,summary,small,time) { color: var(--pen) !important; }
+:is(#page-exams,#page-overview) .paper-board h2 { font: 400 29px/1.15 var(--hand); margin: 3px 0 9px; }
 .paper-board :is(ul,ol) { padding: 0; margin: 0; list-style: none; }
 .paper-board :is(ul,ol),.wall-line,.wall-edit { border-top: 1px solid var(--rule); }
 .paper-board li:first-child { border-top: 0; }
 .wall-line { display: flex; align-items: center; gap: 4px; padding-block: 4px; }
-#page-exams .paper-board button {
+:is(#page-exams,#page-overview) .paper-board button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 37px; min-width: 34px;
   background: transparent; color: var(--pen); border: 1px solid transparent;
   border-radius: 3px; padding: 3px; font: 500 20px/1.2 Arial,sans-serif;
 }
-#page-exams .paper-board button:enabled:hover { background: #66390010; border-color: var(--rule); }
-#page-exams .paper-board button:focus-visible { outline: 3px solid #1047ae !important; outline-offset: 1px; }
-#page-exams .paper-board .wall-title {
+:is(#page-exams,#page-overview) .paper-board button:enabled:hover { background: #66390010; border-color: var(--rule); }
+:is(#page-exams,#page-overview) .paper-board button:focus-visible { outline: 3px solid #1047ae !important; outline-offset: 1px; }
+:is(#page-exams,#page-overview) .paper-board .wall-title {
   flex: 1; min-width: 0; justify-content: start; align-items: baseline; text-align: left;
   gap: 8px; font: 400 19px/1.35 var(--hand); overflow-wrap: anywhere;
 }
@@ -103,7 +103,7 @@ li:nth-child(even).marked .ink {
 }
 [data-theme="dark"] .study-wall .paper-sheet { background-color: var(--paper); }
 [data-theme="dark"] .day-slip::before { background: #b5a78b82; }
-[data-theme="dark"] #page-exams .paper-board button:focus-visible { outline-color: #b8dcff !important; }
+[data-theme="dark"] :is(#page-exams,#page-overview) .paper-board button:focus-visible { outline-color: #b8dcff !important; }
 @media(max-width:900px) {
   .paper-board { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
   .day-slip { position: static; transform: none; }
@@ -115,7 +115,7 @@ li:nth-child(even).marked .ink {
   .wall-head { justify-content: space-between; }
   .wall-head select { order: 3; width: 100%; }
   .wall-head h1 { margin: 0; font-size: 32px; }
-  #page-exams .paper-board button { min-height: 44px; min-width: 40px; }
+  :is(#page-exams,#page-overview) .paper-board button { min-height: 44px; min-width: 40px; }
   .paper-sheet,.day-slip { padding: 16px 12px; }
   .wall-sheets { gap: 18px; }
 }
@@ -205,13 +205,13 @@ li:nth-child(even).marked .ink {
 .wall-viewport:is(.is-small,.is-large) .day-slip { position:static; }
 .wall-viewport.is-small .course-stack { display:contents; }
 .wall-viewport .wide-board { display:grid; align-items:start; grid-template-columns:minmax(0,1fr) 290px; }
-#page-exams .paper-board [data-zoom=note] {
+:is(#page-exams,#page-overview) .paper-board :is([data-zoom=note],h2 [data-space=wall]) {
   display:block; color:inherit; font:inherit; text-align:left; border:0; padding:0;
   min-height:0; width:100%; overflow-wrap:anywhere;
 }
 #page-exams .is-small [data-zoom=note] { cursor:zoom-in; }
 #page-exams .is-large [data-zoom=note] { cursor:zoom-out; }
-#page-exams .paper-board [data-zoom=note]:hover { text-decoration:underline; text-underline-offset:4px; }
+:is(#page-exams,#page-overview) .paper-board :is([data-zoom=note],h2 [data-space=wall]):hover { text-decoration:underline; text-underline-offset:4px; }
 @media(max-width:780px){
   .wall-zoom button { min-width:42px; min-height:42px; }
 }
@@ -295,7 +295,7 @@ li:nth-child(even).marked .ink {
   grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));
 }
 .compact-wall .paper-sheet { padding:16px 22px 22px; }
-#page-exams .compact-wall .paper-sheet h2 button { font:400 34px/1.15 var(--hand); }
+:is(#page-exams,#page-overview) .compact-wall .paper-sheet h2 button { font:400 34px/1.15 var(--hand); }
 .number-block { padding:6px 0; border-top:2px solid var(--rule); }
 .number-block:nth-child(odd) { border-radius:38% 4px / 3px 1px; }
 #page-exams .number-block h3 {
@@ -306,20 +306,25 @@ li:nth-child(even).marked .ink {
 }
 .compact-wall .number-block li { border:0; padding:0; min-width:0; }
 .number-tools { display:flex; align-items:center; flex-wrap:wrap; }
-#page-exams .compact-wall .number-tools button {
+:is(#page-exams,#page-overview) .compact-wall .number-tools button {
   font-size:16px; min-height:32px; min-width:25px; padding:2px;
 }
-#page-exams .compact-wall .number-tools [data-wall=reveal] {
+:is(#page-exams,#page-overview) .compact-wall .number-tools [data-wall=reveal] {
   font:400 23px/1.25 var(--hand); overflow-wrap:anywhere; max-width:100%;
 }
 .compact-wall .number-tools sup { font:600 11px system-ui; margin-left:2px; }
 .compact-wall .reopened .wall-tick { border-style:dashed; }
 .compact-wall .day-slip .number-tools [data-wall=reveal] { margin-right:auto; }
 @media(max-width:650px),(pointer:coarse){
-  #page-exams .compact-wall .number-tools button { min-width:36px; min-height:44px; }
+  :is(#page-exams,#page-overview) .compact-wall .number-tools button { min-width:36px; min-height:44px; }
   .compact-wall .paper-sheet { padding-inline:12px; }
   .compact-wall .number-block ul { column-gap:6px; }
 }
 .compact-wall .number-groups { columns:345px; column-gap:32px; }
 .compact-wall .number-block { break-inside:avoid; }
 .compact-wall .partly-marked .wall-tick { background:linear-gradient(90deg,var(--marker) 50%,transparent 50%); }
+
+.overview-slip { min-width:0; overflow-wrap:anywhere; }
+.overview-slip .paper-board { display:block; background:none; box-shadow:none; padding:12px 6px; }
+.overview-slip .day-slip { position:static; }
+#page-overview .paper-board .note-focus { justify-self:start; font:600 14px system-ui; padding:4px 10px; border:1px solid var(--rule); }

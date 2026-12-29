@@ -75,15 +75,15 @@ window.ExamPhase=(()=>{
       if(!lines.has(date))lines.set(date,[]);
       lines.get(date).push(text);
     }
-    for(const e of active())add(e.deadline,'◆ '+h(e.title));
+    for(const e of active())add(e.deadline,`<em ${color(e.subject_id)}>◆ ${h(short(e.subject_id))} · ${h(e.title)}</em>`);
     if(p){
       for(const [date,day] of Object.entries(p.days)){
         if(date<p.start||date>end)continue;
-        if(day.free)add(date,tr('Freier Tag','Free day'));
+        if(day.free)add(date,'<em class="agenda-off">╱ '+tr('Freier Tag','Free day')+'</em>');
         for(const sid of day.blocks)add(date,`<b ${color(sid)}>${h(short(sid))}</b>`);
-        for(const m of day.milestones)add(date,'⚑ '+h(short(m.subject)+' · '+m.text));
+        for(const m of day.milestones)add(date,`<em ${color(m.subject)}>⚑ ${h(short(m.subject)+' · '+m.text)}</em>`);
       }
-      for(const e of p.events)if(e.date>=p.start&&e.date<=end)add(e.date,'◷ '+eventText(e));
+      for(const e of p.events)if(e.date>=p.start&&e.date<=end)add(e.date,(e.kind==='blocked'?'⊘ ':'◷ ')+eventText(e));
     }
     const dates=[...lines.keys()].sort().slice(0,5);
     return `<section class="space-view exam-agenda" data-no-translate><div class="space-head">
@@ -286,5 +286,5 @@ window.ExamPhase=(()=>{
     if(root.matches(".visible")&&root.querySelector(".phase"))document.head.append(paper);
   });
   window.addEventListener("afterprint",()=>paper.remove());
-  return {render,entry,agenda,openLatest};
+  return {render,entry,agenda,openLatest,close:()=>{opened=false;}};
 })();

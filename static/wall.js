@@ -363,7 +363,23 @@ window.StudyWall = (() => {
       </section>`;
   }
 
-  function render(host,exam,exams) {
+  function daySlip(day,ids,byId,overview,controls='',footer=''){
+    function dailyRow(row){
+      const html=line(row,ids,true);
+      if(!overview||state.active_timer||row.done)return html;
+      return html.replace('</li>',`<button class="note-focus" data-space="focus" data-ref="${h(row.id)}">▷ ${tr('Fokus starten','Start focus')}</button></li>`);
+    }
+    return `<aside class="day-slip" ${!overview&&draft?'data-preview':''}>
+          ${controls}
+          <h2><button ${overview?'data-space="wall"':'data-zoom="note"'} type="button" aria-label="${tr('Mein Tageszettel','My day note')}${overview?'':' — 100%'}">${tr('Mein Tageszettel','My day note')}</button></h2>
+          <time datetime="${day}">${new Date(day+'T12:00').toLocaleDateString(StudyI18n.locale(),{weekday:'long',day:'numeric',month:'long'})}</time>
+          <ol>${ids.map(id=>dailyRow(byId.get(id))).join('')}</ol>
+          ${ids.length?'':`<p>${tr('Welche Aufgaben passen in deinen Tag?','What fits into your day?')}</p>`}
+          ${footer}</aside>`;
+  }
+
+  function render(host,exam,exams,overview=false) {
+    if(overview&&storageKey!=='studytracker.wall.'+user.id)reset(user.id);
     const contexts=contextsFor(exams);
     const sheets=[],byId=new Map();
     const shown=contexts.filter(c=>!exam||c.exam.id===exam.id);
@@ -383,7 +399,7 @@ window.StudyWall = (() => {
         <button class="btn outline" data-wall="progress">${progress?tr('Zurück zur Wand','Back to wall'):tr('Fortschritt','Progress')}</button>
         <button class="btn outline" data-exam="list">${tr('Aufgabenliste','Exercise list')}</button>
       </header>`;
-    if(progress){
+    if(progress&&!overview){
       host.innerHTML=header+progressView([...byId.values()])+ExamHistory.graph(shown.map(c=>c.exam))+'</section>';
       return;
     }
@@ -393,7 +409,7 @@ window.StudyWall = (() => {
     if(compact)numberSheets(sheets);
     const labels=[...new Set(sheets.map(s=>s.group))];
     const missing=exam?[]:activeSubjects().filter(course=>!exams.some(e=>e.subject_id===course.id));
-    const day=currentDay(), tomorrow=day===date(1);
+    const day=overview?date(0):currentDay(), tomorrow=day===date(1);
     function note(d) {
       // Old profiles have no interleaving. Match the server's creation order.
       const active=new Set(shown.map(c=>c.exam.id));
@@ -409,6 +425,8 @@ window.StudyWall = (() => {
       return [...new Set([...saved,...keys])];
     }
     const ids = note(day);
+    if(overview)return `<section class="study-wall overview-slip ${compact?'compact-wall':''}" data-day="${day}">
+      <div class="paper-board">${daySlip(day,ids,byId,true)}</div></section>`;
     const stacks=new Map();
     for(const {group,entries,context} of sheets){
       if(compact)break;
@@ -439,14 +457,9 @@ window.StudyWall = (() => {
       </div>`}
       ${zoomBar()}
       <div class="wall-viewport"><div class="wall-frame"><div class="paper-board">
-        <aside class="day-slip" ${draft?'data-preview':''}>
-          <div class="day-switch"><button data-wall="today" aria-pressed="${currentDay()===date(0)}">${today}</button>
+        ${daySlip(day,ids,byId,false,`          <div class="day-switch"><button data-wall="today" aria-pressed="${currentDay()===date(0)}">${today}</button>
             <button data-wall="tomorrow" aria-pressed="${currentDay()===date(1)}">${next}</button>${draft?'':datePicker()}</div>
-          <h2><button data-zoom="note" type="button" aria-label="${tr('Mein Tageszettel','My day note')} — 100%">${tr('Mein Tageszettel','My day note')}</button></h2>
-          <time datetime="${day}">${new Date(day+'T12:00').toLocaleDateString(StudyI18n.locale(),{weekday:'long',day:'numeric',month:'long'})}</time>
-          <ol>${ids.map(id=>line(byId.get(id),ids,true)).join('')}</ol>
-          ${ids.length?'':`<p>${tr('Welche Aufgaben passen in deinen Tag?','What fits into your day?')}</p>`}
-          ${candidates.length&&!editing&&!draft?`<div class="wall-pick">
+`,`          ${candidates.length&&!editing&&!draft?`<div class="wall-pick">
             <button type="button" data-wall="suggest">${pick?tr('Anderer Vorschlag','Another idea'):tr('Zufallstipp','Surprise me')}</button>
             ${pick?`<div><small>${h(pick.context.label+" / "+heading(pick.group))}</small>
               ${control('add',pick.id,'+ '+h(pick.title),tr('Auf den Zettel','Add to note')+' — '+pick.title)}</div>`:''}
@@ -454,7 +467,7 @@ window.StudyWall = (() => {
           ${!candidates.length&&!editing&&!draft?`<p>${tr('Keine weitere ausführbare Aufgabe.','No other ready tasks.')}</p>`:''}
           ${previous.length&&!draft?`<details><summary>${tomorrow?tr('Von heute übernehmen','Carry from today'):tr('Von gestern übernehmen','Carry from yesterday')}</summary>
             ${previous.map(id=>control('add',id,'+ '+h(byId.get(id).context.label+' / '+heading(byId.get(id).group)+' / '+byId.get(id).title),tr('Übernehmen','Carry over')+' — '+byId.get(id).context.label+' / '+byId.get(id).title)).join('')}</details>`:''}
-        </aside>
+`)}
         <div class="wall-sheets">${papers||
           `<p>${tr('Wähle zuerst Aufgaben in der Aufgabenliste aus.','Select exercises from the exercise list first.')}</p>`}</div>
       </div></div></div>
@@ -551,6 +564,7 @@ window.StudyWall = (() => {
       line?.classList.remove('pressing');
       if(!result)return;
     }
+    if(host.classList.contains('overview-slip'))return;
     const next=root.querySelector('.study-wall');
     if(!next||next.dataset.examId!==host.dataset.examId)return;
     const buttons=[...next.querySelectorAll('[data-wall]')];
@@ -567,8 +581,8 @@ window.StudyWall = (() => {
     next.querySelector('.wall-live').textContent=action==='suggest'?next.querySelector('.wall-pick')?.innerText:action==='mark'?tr('Versuch gespeichert','Attempt saved'):
       action==='retry'?tr('Wieder offen','Open again'):tr('Aktualisiert','Updated');
   }
-  root.addEventListener('click',event=>{
-    const b=event.target.closest('[data-wall]');
+  document.addEventListener('click',event=>{
+    const b=event.target.closest('.study-wall [data-wall]');
     if(b)change(b,b.dataset.wall,b.dataset.key,b.dataset.wall==='reset'?null:undefined);
   });
   root.addEventListener('change',event=>{
@@ -585,5 +599,5 @@ window.StudyWall = (() => {
     event.preventDefault();
     change(form,'group',form.dataset.key,form.querySelector('input').value.trim());
   });
-  return {render,reset,open,rowsFor,preferred:()=>preferred};
+  return {render,reset,open,rowsFor,overview:exams=>render(null,null,exams,true),preferred:()=>preferred};
 })();

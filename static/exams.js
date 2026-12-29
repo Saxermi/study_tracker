@@ -17,7 +17,7 @@
   if (typeof module !== 'undefined') module.exports = {visibleExams,latest,needsReview,isProject,isArchived};
   if (typeof document === 'undefined') return;
 
-  window.StudyDeadlines={isProject,isArchived};
+  window.StudyDeadlines={isProject,isArchived,visibleExams};
   const root = document.querySelector('#page-exams');
   const {localDate,monday,subjectFocusSeconds,fmtFocus} = window.StudyWeek;
   const h = escapeHtml;
@@ -281,6 +281,7 @@
   }
   window.renderExams=render;
   window.openPrep=(wall=false)=>{
+    window.ExamPhase?.close();
     archived=false;
     StudyWall.open(wall?'':null);
     showPage('exams');
