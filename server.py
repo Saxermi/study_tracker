@@ -800,6 +800,45 @@ def safe_batch_key(v):
     return txt(v, "Batch-ID", 100, True)
 
 
+def dependency_fields(row):
+    if "depends_on" not in row:
+        return {}
+    refs = row["depends_on"]
+    if not isinstance(refs, list) or len(refs) > 150:
+        err("Abhängigkeiten als Liste externer IDs angeben.")
+    return {"depends_on": list(dict.fromkeys(txt(v, "Abhängigkeit", 160, True) for v in refs))}
+
+
+def blocked_tasks(exam, tasks):
+    """Resolve explicit references locally. Ambiguous or missing prerequisites stay blocked."""
+    aliases = {}
+    done = set()
+    dependencies = {}
+    for item in exam["items"]:
+        tid = item["task_id"]
+        t = tasks[tid]
+        complete = item.get("project_completed_at") if is_project(exam) else item["done"]
+        if complete:
+            done.add(tid)
+        code = re.search(r"(?i)\bQ\d+(?:\.\d+)*\b", t["title"])
+        for name in (t.get("external_id"), tid, t["title"], code and code.group()):
+            if name:
+                aliases.setdefault(name.casefold(), set()).add(tid)
+        refs = list(t.get("depends_on") or [])
+        for line in re.findall(r"(?im)^[ \t*-]*(?:dependenc(?:y|ies)|depends on|prerequisites?|requires|abhängigkeiten|voraussetzungen?)[ \t]*:[ \t]*([^\n]+)", t.get("description") or ""):
+            refs.extend(v.strip() for v in re.split(r"[,;]", line) if v.strip().casefold() not in ("", "-", "none", "keine"))
+        if refs:
+            dependencies[tid] = refs
+    blocked = set()
+    for tid, refs in dependencies.items():
+        for ref in refs:
+            ids = aliases.get(ref.casefold(), set())
+            if len(ids) != 1 or not ids <= done:
+                blocked.add(tid)
+                break
+    return blocked
+
+
 def source_week(item):
     """Preserve a printed sheet label, never infer one from exercise numbers or dates."""
     label = item.get("source_week")
@@ -931,7 +970,7 @@ def add_agent_tasks(state, payload, exam=None):
             err("Projektblock nur für Projektimporte.")
         if exam:
             created["exam_id"] = scope
-            created.update(source_week(item))
+            created.update(source_week(item), **dependency_fields(item))
             if is_project(exam) and "project_day" in item:
                 created["project_day"] = project_day(item["project_day"])
         staged["tasks"].append(created)
@@ -1041,6 +1080,7 @@ def exam_import_hints(state):
     """Read-only candidates. Only external IDs within an exam establish identity."""
     practiced = {i["task_id"] for e in state["exams"] for i in e["items"] if i["attempts"]}
     index = {}
+    candidates = {}
     result = []
     project_ids = {e["id"] for e in state["exams"] if is_project(e)}
     for t in state["tasks"]:
@@ -1058,6 +1098,9 @@ def exam_import_hints(state):
             keys.append((t["subject_id"], "number", re.sub(r"\s+", "", match.group())))
         if t.get("exam_id"):
             row = dict(t)
+            matches = list(dict.fromkeys(tid for key in keys for tid in candidates.get(key, [])))
+            if matches:
+                row["match_ids"] = matches
             for key in keys:
                 if key in index:
                     row["possible_match"] = index[key]
@@ -1066,9 +1109,19 @@ def exam_import_hints(state):
         if t["id"] in practiced or t.get("exam_id") or t["status"] == "done":
             kind = "practiced" if t["id"] in practiced else "known" if t.get("exam_id") else "solved"
             for key in keys:
+                candidates.setdefault(key, []).append(t["id"])
                 if key not in index or kind == "practiced" or index[key]["kind"] == "known":
                     index[key] = {"id": t["id"], "kind": kind, "title": t["title"]}
     return result
+
+
+def wall_with_readiness(state, exam, tasks, tags):
+    rows = wall_rows(state, exam, tasks, tags)
+    blocked = blocked_tasks(exam, tasks)
+    for row in rows.values():
+        if blocked.intersection(row["members"] + [row["id"]]):
+            row["blocked"] = True
+    return list(rows.values())
 
 
 def wall_view(state):
@@ -1085,7 +1138,7 @@ def wall_view(state):
         "tasks": [t for t in tasks.values() if not t.get("exam_id")],
         "exam_tasks": exam_import_hints(state),
         "exams": [
-        {**exam, "wall_rows": list(wall_rows(state, exam, tasks, tags).values())}
+        {**exam, "wall_rows": wall_with_readiness(state, exam, tasks, tags)}
         for exam in state["exams"]]}
 
 
@@ -1108,11 +1161,54 @@ def validate_wall(raw, valid_ids):
     return {"groups": clean, "days": days}
 
 
-def record_exam_attempt(item, body):
+def restore_baseline(value):
+    if not isinstance(value, dict):
+        err("Ungültiger Vergleich.")
+    result = {"task_id": txt(value.get("task_id"), "ID", 80, True),
+              "title": txt(value.get("title"), "Titel", 180, True),
+              "self": validate_exercise_review(value.get("self")),
+              "gpt": validate_exercise_review(value.get("gpt"))}
+    if value.get("exam_id"):
+        result.update(exam_id=txt(value["exam_id"], "ID", 80, True),
+                      exam_title=txt(value.get("exam_title"), "Prüfung", 180, True),
+                      index=number(value.get("index"), "Versuch", 0, 999),
+                      at=timestamp(value.get("at")).isoformat(timespec="seconds"))
+    if not result["self"] and not result["gpt"]:
+        err("Keine frühere Bewertung.")
+    return result
+
+
+def baseline_snapshot(state, target, ref):
+    # Attempt arrays only grow. Store the selected observation, never a chain of earlier comparisons.
+    if not isinstance(ref, dict):
+        err("Ungültiger Vergleich.")
+    source = task(state, ref.get("task_id"))
+    if source["id"] != target["id"]:
+        hint = next((t for t in exam_import_hints(state) if t["id"] == target["id"]), {})
+        if source["id"] not in hint.get("match_ids", []):
+            err("Unpassender Vergleich.")
+    snapshot = {"task_id": source["id"], "title": source["title"]}
+    if ref.get("exam_id"):
+        exam = next((e for e in state["exams"] if e["id"] == ref["exam_id"]), None)
+        if not exam or is_project(exam):
+            err("Prüfung nicht gefunden.")
+        attempts = next((i["attempts"] for i in exam["items"] if i["task_id"] == source["id"]), [])
+        index = number(ref.get("index"), "Versuch", 0, len(attempts)-1)
+        a = attempts[index]
+        snapshot.update(exam_id=exam["id"], exam_title=exam["title"], index=index,
+                        at=a["at"], self=a["self"], gpt=a["gpt"])
+    else:
+        snapshot.update(self=source.get("exercise_review"), gpt=source.get("exercise_review_gpt"))
+    return restore_baseline(snapshot)
+
+
+def record_exam_attempt(item, body, baseline=None):
     if item["done"] or len(item["attempts"]) >= 1000:
         err("Kein offener Versuch.")
     attempt = {"at": iso(), "self": validate_exercise_review(body.get("self")),
                "gpt": validate_exercise_review(body.get("gpt"))}
+    if baseline and (attempt["self"] or attempt["gpt"]):
+        attempt["baseline"] = baseline
     item["attempts"].append(attempt)
     item["done"] = True
     return attempt
@@ -1278,7 +1374,8 @@ def restore_exams(s, rows):
             for a in attempts:
                 if not isinstance(a, dict):
                     err("Ungültiger Versuch.")
-                history.append({"at": timestamp(a.get("at")).isoformat(timespec="seconds"),
+                history.append({**({"baseline": restore_baseline(a["baseline"])} if "baseline" in a else {}),
+                                "at": timestamp(a.get("at")).isoformat(timespec="seconds"),
                                 "self": validate_exercise_review(a.get("self")),
                                 "gpt": validate_exercise_review(a.get("gpt"))})
             exam["items"].append({**{k: item[k] for k in ("selected", "done")},
@@ -1394,7 +1491,8 @@ def change_exam(s, body):
     elif action == "retry":
         item["done"] = False
     elif action == "attempt":
-        return {"attempt": record_exam_attempt(item, body)}
+        baseline = baseline_snapshot(s, t, body["compare"]) if body.get("compare") is not None else None
+        return {"attempt": record_exam_attempt(item, body, baseline)}
     else:
         err("Ungültige Prüfungsaktion.")
     return {}
@@ -1761,7 +1859,7 @@ def validate_backup(v):
         # Validate parent links in a second pass: the parent may occur later in JSON.
         fields = task_fields(s, {**tr, "parent_id": None})
         scope = {"exam_id": txt(tr["exam_id"], "Prüfung", 80, True)} if tr.get("exam_id") else {}
-        s["tasks"].append({"id": tid, **scope, **source_week(tr), **({"project_day": project_day(tr["project_day"])} if "project_day" in tr else {}), **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
+        s["tasks"].append({"id": tid, **scope, **source_week(tr), **dependency_fields(tr), **({"project_day": project_day(tr["project_day"])} if "project_day" in tr else {}), **fields, "external_id": txt(tr.get("external_id") or "", "Extern-ID", 160) or None,
                            "created_at": timestamp(tr.get("created_at", iso())).isoformat(timespec="seconds"),
                            "updated_at": timestamp(tr.get("updated_at", iso())).isoformat(timespec="seconds"),
                            "completed_at": timestamp(tr["completed_at"]).isoformat(timespec="seconds") if tr.get("completed_at") else None,
@@ -2024,7 +2122,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:

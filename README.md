@@ -102,6 +102,8 @@ The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, A
 
 Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Starting focus from an exam card keeps the exam and exercise assignment with the session, including repeat attempts. Free exam study is still possible. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
 
+**Practice comparisons.** Choose a previous rating in the exercise list and optionally inspect it separately. Rate the new attempt from scratch. After saving, compare both ratings and see the changes under **Study wall → Progress**. [How matching and prerequisites work](docs/EXAM_PREP.md#compare-practice-attempts)
+
 [Detailed exam guide](docs/EXAM_PREP.md) · [Source-week grouping](docs/screenshots/folio/20-study-wall.png) · [Import matching](docs/screenshots/folio/19-exam-import.png) · [Progress](docs/screenshots/folio/26-exam-accomplishments.png) · [Mobile view](docs/screenshots/folio/34-folio-mobile.png)
 
 ### Project mode: work blocks and real to-dos

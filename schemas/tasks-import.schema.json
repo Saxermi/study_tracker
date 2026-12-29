@@ -142,6 +142,7 @@
           "maxLength": 80,
           "description": "Existing parent task ID in this same user profile. Only for directly attaching a new child to an existing parent."
         },
+        "depends_on": {"type":"array","maxItems":150,"items":{"type":"string","minLength":1,"maxLength":160}},
         "project_day": {
           "type": [
             "integer",

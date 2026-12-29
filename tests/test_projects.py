@@ -31,6 +31,22 @@ class ProjectTest(unittest.TestCase):
         return self.project('import', payload=dict(format='studytracker.tasks.v1', batch_id=batch,
                             tasks=[dict(subject_id='mathe', **r) for r in rows]))
 
+    def test_ready_tasks_ignore_block_order_and_follow_reopening(self):
+        state = self.add([dict(external_id='a', title='Q3.3 Setup', project_day=1),
+                          dict(external_id='b', title='Q3.4 Solve', depends_on=['a'], project_day=14),
+                          dict(external_id='c', title='Legacy', description='Dependencies: Q3.3'),
+                          dict(external_id='d', title='Independent', project_day=15),
+                          dict(external_id='e', title='Missing', depends_on=['missing'])])['state']
+        tid = state['exams'][0]['items'][0]['task_id']
+
+        def blocked(state):
+            rows = server.wall_view(server.validate_backup(state))['exams'][0]['wall_rows']
+            return [i for i,r in enumerate(rows) if r.get('blocked')]
+
+        self.assertEqual(blocked(state), [1,2,4])
+        self.assertEqual(blocked(self.project('project-complete', task_id=tid)['state']), [4])
+        self.assertEqual(blocked(self.project('project-reopen', task_id=tid)['state']), [1,2,4])
+
     def test_future_block_pull_forward_completion_and_duplicate(self):
         rows = [dict(external_id='a', title='A', project_day=2), dict(external_id='b', title='B', project_day=2),
                 dict(external_id='c', title='C', project_day=3, planned_minutes=60)]

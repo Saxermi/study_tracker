@@ -28,6 +28,33 @@ class ExamTest(unittest.TestCase):
         return self.api('/api/exams', dict(action=action, exam_id=self.eid,
                                             task_id=self.tid, **kwargs))['state']
 
+    def test_snapshot_is_explicit_stable_and_non_recursive(self):
+        path = '/api/tasks/' + self.tid
+        self.api(path, dict(status='done'), 'PATCH')
+        self.api(path+'/review', dict(self={'help_total': 0}), 'PATCH')
+        view = self.change('import', payload=dict(format='studytracker.tasks.v1', batch_id='tests',
+                           tasks=[dict(subject_id='mathe', external_id=k, title='KKT') for k in ('a','b')]))
+        one, two = [i['task_id'] for i in view['exams'][0]['items']]
+
+        def attempt(tid, **fields):
+            return self.api('/api/exams', dict(action='attempt', exam_id=self.eid, task_id=tid,
+                                               self={'help_total': 2}, **fields))['attempt']
+
+        self.assertNotIn('baseline', attempt(one))
+        hints = server.wall_view(server.load_profile(self.user))['exam_tasks']
+        self.assertEqual(set(hints[1]['match_ids']), {self.tid, one})
+        first = attempt(two, compare=dict(task_id=self.tid))
+        self.api(path+'/review', dict(self={'help_total': 4}), 'PATCH')
+        self.api('/api/exams', dict(action='wall-retry', exam_id=self.eid, task_id=two))
+        repeat = attempt(two, compare=dict(task_id=two, exam_id=self.eid, index=0))
+        self.assertNotIn('baseline', repeat['baseline'])
+        self.assertEqual(repeat['baseline']['self']['help_total'], 2)
+        restored = server.validate_backup(server.load_profile(self.user))
+        history = restored['exams'][0]['items'][1]['attempts']
+        self.assertEqual(history, [first, repeat])
+        self.assertEqual(history[0]['baseline']['self']['help_total'], 0)
+        self.assertIsNone(history[0]['baseline']['gpt'])
+
     def test_exam_import_isolated_retry_and_restore(self):
         payload = dict(format='studytracker.tasks.v1', batch_id='shared', tasks=[
             dict(title='Week 4', external_id='parent', subject_id='mathe'),

@@ -70,6 +70,30 @@ def exercise(page, url):
 
     row('AISE Night 01 Setup').locator('[data-exam=project-complete]').click()
     expect(row('AISE Night 01 Setup')).to_contain_text('Done')
+    # Two executable tasks, one blocked and one already done. The later day is eligible.
+    paste(dict(format='studytracker.tasks.v1', batch_id='dependencies', tasks=[
+        dict(external_id='blocked', subject_id='mathe', title='Q3.4 Forward solve',
+             project_day=14, depends_on=['a']),
+        dict(external_id='later', subject_id='mathe', title='Independent', project_day=15)]))
+    page.click('[data-exam=wall]')
+    for name in ("Task B","Task C"):
+        page.locator(".paper-sheet li").filter(has_text=name).locator("[data-wall=add]").click()
+        expect(page.locator(".day-slip")).to_contain_text(name)
+    picks=set()
+    for _ in range(2):
+        page.click('[data-wall=suggest]')
+        picks.add(page.locator('.wall-pick [data-wall=add]').inner_text().strip())
+    assert picks=={'+ Task A','+ Independent'}, picks
+    save('.wall-pick [data-wall=add]')
+    page.click('[data-wall=suggest]')
+    save('.wall-pick [data-wall=add]')
+    expect(page.locator('[data-wall=suggest]')).to_have_count(0)
+    expect(page.locator('.day-slip')).to_contain_text('No other ready tasks')
+    save('.day-slip [data-wall=remove]')
+    save('.day-slip [data-wall=remove]')
+    save(".day-slip [data-wall=remove]")
+    save(".day-slip [data-wall=remove]")
+    page.click('[data-exam=list]')
     save('[data-exam=project-next-today]')
     for name in ('Task A','Task B'):
         expect(row(name)).to_contain_text('Today')
