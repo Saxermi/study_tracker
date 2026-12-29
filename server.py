@@ -1498,12 +1498,117 @@ def change_exam(s, body):
     return {}
 
 
+def phase_date(value):
+    if not due(value) or value < "1000-01-01":
+        err("Datum im Format YYYY-MM-DD erforderlich.")
+    return value
+
+
+def calendar_events(rows, limit=2000):
+    if not isinstance(rows, list) or len(rows) > limit:
+        err("Ungültige Terminliste.")
+    result, seen = [], set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) - {"id", "date", "title", "kind", "start", "end"}:
+            err("Ungültige Terminfelder.")
+        key = txt(row.get("id"), "ID", 100, True)
+        if key in seen or row.get("kind") not in ("event", "blocked"):
+            err("Doppelte ID oder ungültige Terminart.")
+        seen.add(key)
+        event = dict(id=key, date=phase_date(row.get("date")), kind=row["kind"],
+                     title=txt(row.get("title"), "Titel", 100, True))
+        if "start" in row or "end" in row:
+            for k in ("start", "end"):
+                if not isinstance(row.get(k), str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", row[k]):
+                    err("Start und Ende als HH:MM angeben.")
+                event[k] = row[k]
+            if event["end"] <= event["start"]:
+                err("Ende muss nach Start liegen.")
+        result.append(event)
+    return result
+
+
+def validate_phase(s, raw):
+    if not isinstance(raw, dict) or not isinstance(raw.get("days"), dict) or not isinstance(raw.get("aliases"), dict):
+        err("Ungültige Prüfungsphase.")
+    phase = dict(id=txt(raw.get("id"), "ID", 80, True), start=phase_date(raw.get("start")),
+                 end=phase_date(raw.get("end")), revision=number(raw.get("revision"), "Revision", 0, 10**9),
+                 aliases={}, days={}, events=calendar_events(raw.get("events")))
+    if phase["end"] < phase["start"]:
+        err("Start liegt nach dem letzten Termin.")
+    for sid, alias in raw["aliases"].items():
+        subject(s, sid)
+        phase["aliases"][sid] = txt(alias, "Kürzel", 10, True)
+    for day, entry in raw["days"].items():
+        if (not isinstance(entry, dict) or not isinstance(entry.get("free"), bool)
+                or not isinstance(entry.get("blocks"), list) or not isinstance(entry.get("milestones"), list)):
+            err("Ungültiger Plantag.")
+        if entry["free"] and entry["blocks"]:
+            err("Freie Tage dürfen keine Lernblöcke enthalten.")
+        for sid in entry["blocks"]:
+            subject(s, sid)
+        marks = []
+        for mark in entry["milestones"]:
+            if not isinstance(mark, dict):
+                err("Ungültiger Meilenstein.")
+            sid = mark.get("subject")
+            subject(s, sid)
+            marks.append(dict(subject=sid, text=txt(mark.get("text"), "Meilenstein", 120, True)))
+        phase["days"][phase_date(day)] = dict(free=entry["free"], blocks=entry["blocks"], milestones=marks)
+    return phase
+
+
+def save_phase(s, body):
+    phases = s.setdefault("exam_phases", [])
+    plan = validate_phase(s, body.get("plan"))
+    old = next((p for p in phases if p["id"] == plan["id"]), None)
+    if plan["revision"] != (old["revision"] if old else 0):
+        err("Plan wurde geändert. Bitte neu laden. / Plan changed. Reload.", 409)
+    # Imported events use their own append-only path. A plan edit cannot replace them.
+    plan["events"] = list(old["events"]) if old else []
+    if "payload" in body:
+        payload = body["payload"]
+        if (not isinstance(payload, dict) or set(payload) != {"format", "events"}
+                or payload["format"] != "studytracker.calendar.v1" or not payload["events"]):
+            err("studytracker.calendar.v1 mit Terminen erwartet.")
+        known = {e["id"]: e for e in plan["events"]}
+        added = []
+        for event in calendar_events(payload["events"], 250):
+            if not plan["start"] <= event["date"] <= plan["end"]:
+                err("Termin ausserhalb der Phase.")
+            if event["id"] in known:
+                if known[event["id"]] != event:
+                    err("ID bereits anders belegt.")
+            else:
+                added.append(event)
+        if len(added) + len(known) > 2000:
+            err("Zu viele Termine.")
+        if body.get("confirm") is not True:
+            return {"preview": added, "skipped": len(payload["events"]) - len(added)}
+        if not added:
+            return {"already_imported": True}
+        if old:
+            # The import can only append events, even if the submitted plan was modified.
+            plan = {**old, "events": list(old["events"]), "end": plan["end"]}
+        plan["events"].extend(added)
+    plan["revision"] += 1
+    if old:
+        phases[phases.index(old)] = plan
+    else:
+        phases.append(plan)
+    return {}
+
+
 def mutate(user_id, method, path, body):
     with LOCK:
         s = load_profile(user_id)
         parts = path.strip("/").split("/")
         message = {}
-        if path == "/api/exams" and method == "POST":
+        if path == "/api/exam-phase" and method == "POST":
+            message = save_phase(s, body)
+            if "preview" in message:
+                return message
+        elif path == "/api/exams" and method == "POST":
             message = change_exam(s, body)
         elif path == "/api/semesters" and method == "POST":
             name = txt(body.get("name", ""), "Semestername", 80, True)
@@ -1935,6 +2040,13 @@ def validate_backup(v):
             err("Ungültige Prüfungsaufgabe.")
         if row.get("parent_id") and task(s, row["parent_id"]).get("exam_id") != row.get("exam_id"):
             err("Ungültige Prüfungsgruppe.")
+    if "exam_phases" in v:
+        if not isinstance(v["exam_phases"], list):
+            err("Ungültige Phasen.")
+        phases = [validate_phase(s, p) for p in v["exam_phases"]]
+        if len({p["id"] for p in phases}) != len(phases):
+            err("Doppelte Phase.")
+        s["exam_phases"] = phases
     if "wall_order" in v:
         s["wall_order"] = restore_wall_order(s, v["wall_order"])
     s["productivity"] = validate_productivity(v.get("productivity"), s)
@@ -2122,7 +2234,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/phase.js", "/phase.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:

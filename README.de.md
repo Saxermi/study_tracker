@@ -27,6 +27,9 @@ Unter **Prüfungen → + Prüfung oder Abgabe** wählst du **Art → Projekt / A
 
 **Einstellungen → Design:** Folio (Standard), Modern oder Legacy (ursprüngliches Layout). Alle Layouts unterstützen den Prüfungsmodus.
 
+
+**Prüfungsmodus → Prüfungen → Prüfungsplan** öffnet den [Monatskalender](docs/screenshots/phase/month.png). Fach wählen, Tag anklicken und Lernblöcke frei sortieren. Freie Tage, Meilensteine, Prüfungstermine und persönliche Termine aus JSON erscheinen im [A4-Querformat](docs/screenshots/phase/phase.pdf). Die Semesterplanung bleibt getrennt. [Anleitung und Importformat](docs/EXAM_PREP.md#exam-planner)
+
 ![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/folio/20-study-wall.png)
 
 [Demo-Backup herunterladen](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json) · [Sichere Installation und Demo-Anleitung (EN)](README.md#try-the-demo-without-touching-your-data) · [Ausführlicher Prüfungsleitfaden (EN)](docs/EXAM_PREP.md)

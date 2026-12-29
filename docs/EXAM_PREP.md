@@ -114,3 +114,33 @@ These tools are optional. The wall is intended to make practice visible, not to 
 ## Documentation and privacy
 
 The screenshots show the real English Folio application connected to an isolated local server. They start from the date-relative synthetic demo and include additional example actions. Labels, dates and numbers may differ when you create a fresh demo. The app's complete backup contains both workspaces and attempt history, but **restore replaces the signed-in profile**. Avoid restoring the sample into a real profile. See the [safe demo setup](../README.md#try-the-demo-without-touching-your-data), [task import guide](IMPORT.md) and [exercise review documentation](EXERCISE_REVIEW.md).
+
+## Exam planner
+
+Turn **Exam mode** on and choose **Exam prep → Exam planner** from either the list or the wall. The planner keeps its own dated blocks in the local profile, separate from semester schedules, time targets, exam attempts and day notes. The default start is today. The latest phase follows the last upcoming active exam or project deadline. Changes to exam dates appear directly in the calendar. Exam records currently store dates only.
+
+![Month and subject palette](screenshots/phase/month.png)
+
+- Choose a subject and click a day once per block. Each row shows its position. Use ↑, ↓ and × to reorder or remove blocks. Repeating a subject is fine. There is no assumed duration. The pencil changes that phase's short name. Colours come from your subjects.
+- Select **Free day** and click a day to cross it out. Repeat to reopen. Remove any study blocks first. Deadlines, milestones and appointments remain visible.
+- Select **Milestone**, click a date, choose the subject and add a short note. Click a flag to edit, move or delete it.
+- Choose **New phase** in the date selector for a fresh plan. The first change saves it. Switch back to earlier phases with the same selector. Earlier phases keep their saved end date. Changing a range hides entries outside it without deleting them. Full JSON backups include all phases.
+- **Print / PDF** opens the browser print dialog. Choose A4 landscape and Save as PDF. [Example print page](screenshots/phase/print.png) · [Two-month PDF](screenshots/phase/phase.pdf). More than twelve months are browsed and printed in groups of twelve. Swipe the month horizontally on small screens.
+
+### Personal calendar JSON
+
+Open **Import events**, copy the optional prompt and supply only the appointments you want to share with ChatGPT. Or prepare the JSON yourself. Paste it, review **Preview**, then **Confirm insert**. No service account, calendar permissions or external API are used by StudyTracker. [Preview example](screenshots/phase/import.png)
+
+```json
+{
+  "format": "studytracker.calendar.v1",
+  "events": [
+    {"id":"train-2027-01-09","date":"2027-01-09","kind":"event","title":"Train to Zurich","start":"09:00","end":"10:30"},
+    {"id":"family-2027-01-14","date":"2027-01-14","kind":"blocked","title":"Family day"}
+  ]
+}
+```
+
+Use 1–250 entries per paste and up to 2,000 per phase. Each entry requires a unique stable string ID and a title (1–100 characters each), a real YYYY-MM-DD within the phase and a kind of **event** or **blocked**. Supply both local times in 24-hour HH:MM order, or omit both for an all-day event. Split overnight events by date. Blocked entries are visual reminders. They never change existing study blocks. Identical repeats are skipped. Conflicting IDs, duplicate IDs within a paste, invalid fields or impossible times reject the entire batch.
+
+Run `python tests/browser_phase.py` with Chromium and Playwright. Set `SCREENSHOTS` to an existing output directory to also capture screenshots and verify the browser PDF with PyMuPDF.
