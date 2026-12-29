@@ -1,0 +1,72 @@
+.main-inner:has(#page-exams.visible .phase) {max-width:none;padding-inline:clamp(12px,3vw,54px)}
+.phase header,.phase nav,.pc-choice,.pc-date,.pc-block,.pc-tools,.pc-legend {display:flex;align-items:center;gap:6px}
+.phase header {flex-wrap:wrap;gap:12px;margin-bottom:24px}
+.phase h1 {margin:0 auto 0 0;font-size:clamp(24px,3vw,38px)}
+#page-exams .phase header label {display:flex;align-items:center}
+#page-exams .phase header :is(input,select){width:auto;max-width:100%;padding:8px}
+#page-exams [data-phase=print]{background:var(--ink);color:var(--surface)}
+.pc-layout {display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}
+.phase aside {position:sticky;top:12px;display:grid;gap:8px;max-height:95vh;overflow:auto}
+.phase aside h3 {margin:6px 0}
+#page-exams .phase aside .btn {font-size:13px;padding:8px;min-width:0}
+#page-exams .phase aside .pc-choice button:first-child {flex:1;text-align:left;justify-content:start;border-left:6px solid var(--course)!important}
+.pc-choice button:last-child {width:34px}
+.pc-month {margin:0 0 40px}
+.pc-month h2 {font-size:30px;margin:0 0 12px}
+.pc-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.pc-grid>* {border:solid var(--line);border-width:0 1px 1px 0;min-width:0;padding:6px}
+.pc-grid>strong {font-size:13px;text-align:right;color:var(--muted)}
+.pc-grid>:nth-child(7n),.pc-grid>:nth-child(7n-1) {background-color:color-mix(in srgb,var(--muted) 6%,transparent)}
+.pc-cell,.pc-muted {min-height:106px;position:relative;font:13px/1.3 system-ui,sans-serif;overflow-wrap:anywhere}
+.pc-muted {text-align:right;opacity:.5}
+.pc-cell .pc-target {position:absolute;inset:0;background:none;border:0;width:100%;height:100%;cursor:pointer;padding:0}
+.pc-cell:hover {box-shadow:inset 0 0 0 2px var(--primary)}
+.pc-date {flex-direction:row-reverse;justify-content:space-between;font-size:15px;margin-bottom:3px}
+.pc-date span {padding:1px 4px}
+.pc-today .pc-date span {border-radius:30px;background:#c33738;color:white}
+.pc-free {background-image:linear-gradient(to bottom right,transparent 49%,#9b737580 49.5% 50.5%,transparent 51%)}
+.pc-free b {font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.pc-cell>:not(button) {pointer-events:none;position:relative}
+.pc-exam,.pc-block,.pc-mark,.pc-event {display:block;width:100%;text-align:left;border:0;padding:2px 4px;margin:2px 0;border-radius:3px;color:inherit;font:inherit}
+.pc-block,.pc-mark {background:color-mix(in srgb,var(--course) 15%,var(--surface));border-left:3px solid var(--course)}
+.pc-mark {position:relative;cursor:pointer;border:1px dashed var(--course);font-size:12px}
+.pc-exam {background:color-mix(in srgb,var(--course) 58%,#161923);font-weight:700;color:white}
+.pc-event {font-size:11px;background:var(--surface);border:1px solid var(--line)}
+.pc-blocked {background:repeating-linear-gradient(135deg,#8882 0 4px,transparent 4px 8px)}
+.pc-block {display:flex;justify-content:space-between;flex-wrap:wrap;gap:1px;font-weight:600}
+.pc-tools {pointer-events:auto;gap:0}
+.pc-tools button {padding:0;background:none;border:0;color:inherit;width:21px;height:24px;cursor:pointer}
+.pc-tools button:disabled {opacity:.3}
+.pc-tools button:hover {background:#8883}
+.pc-legend {display:none;flex-wrap:wrap}
+.pc-legend span {border-bottom:2px solid var(--course)}
+#pc-preview {overflow-wrap:anywhere}
+@media screen and (max-width:1100px){
+  .pc-layout {display:block}
+  .phase aside {position:static;display:flex;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .phase aside p {width:100%;margin:0}
+}
+@media screen and (max-width:740px){
+  .pc-month {overflow-x:auto}
+  .pc-grid {min-width:720px}
+  .pc-tools button {width:25px;height:32px}
+  .pc-month h2 {position:sticky;left:0;width:fit-content}
+}
+@media print {
+  body:has(#page-exams.visible .phase) {background:white!important;color:black!important}
+  body:has(#page-exams.visible .phase) :is(.sidebar,.topbar,.phase header,.phase nav,.phase aside,.pc-target,.pc-tools,#toast,#modal-layer,.page:not(#page-exams)),
+  body:has(#page-exams.visible .phase)>:not(#app) {display:none!important}
+  body:has(#page-exams.visible .phase) :is(#app,.main,.main-inner,#page-exams,.phase,.pc-layout,.pc-months) {
+    display:block!important;margin:0!important;padding:0!important;width:auto!important;height:auto!important;overflow:visible!important;
+    max-width:none!important;min-height:0!important;background:white!important;
+  }
+  .phase {--line:#bbb;--surface:white;--ink:black;--muted:#444;color:#151515;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pc-month {margin:0;break-before:page}
+  .pc-month:first-of-type {break-before:auto}
+  .pc-month h2 {margin:0 0 2mm;font-size:17pt;color:black!important}
+  .pc-legend {display:flex;gap:3mm;font-size:9pt;margin-bottom:3mm}
+  .pc-grid {grid-template-rows:7mm repeat(var(--weeks),minmax(calc(155mm / var(--weeks)),auto))}
+  .pc-grid>* {min-height:0;padding:1mm;break-inside:avoid;font-size:8pt}
+  .pc-date {font-size:9pt;margin:0}
+  .pc-grid :is(.pc-mark,.pc-block,.pc-event,.pc-exam){font-size:8pt;line-height:1.15;padding:1px 3px;margin:1px 0}
+}

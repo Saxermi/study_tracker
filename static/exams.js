@@ -263,8 +263,10 @@
     }
     selected=e?.id;
     root.dataset.noTranslate='';
+    if(window.ExamPhase?.render(root))return;
     if(!archived && (StudyWall.preferred()==='' || (e && StudyWall.preferred()===e.id))){
       StudyWall.render(root,StudyWall.preferred()===''?null:e,rows);
+      window.ExamPhase?.entry(root.querySelector('.wall-head'));
       return;
     }
     root.innerHTML=`<div class="page-heading"><div><span class="eyebrow">${tr('IN DEINEM TEMPO','AT YOUR PACE')}</span>
@@ -274,6 +276,7 @@
       ${archived?'':`<details class="panel exam-create" ${e?'':'open'}><summary>+ ${tr('Prüfung oder Abgabe','Exam or deadline')}</summary>${editor()}</details>`}
       <div class="exam-tabs">${rows.map(x=>`<button class="btn outline" data-exam="pick" data-id="${h(x.id)}" aria-pressed="${x===e}"><span>${h(x.title)}${isProject(x)?' · '+tr('Projekt','Project'):''}</span><time datetime="${x.deadline}">${dateLabel(x.deadline)}</time></button>`).join('')}</div>
       ${e?(isProject(e)?project(e):practice(e)):archived?tr('Noch keine vergangenen Termine.','No past dates yet.'):''}`;
+    window.ExamPhase?.entry(root.querySelector(".exam-view-switch"));
     search();
   }
   window.renderExams=render;

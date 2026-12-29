@@ -86,6 +86,9 @@ The generator creates a new, validated backup without reading your personal prof
 
 ## Exam mode
 
+**Exam mode → Exam prep → Exam planner** opens a [monthly exam calendar](docs/EXAM_PREP.md#exam-planner) with one-click study blocks, free days, milestones, live deadlines and optional personal-calendar JSON import. Print the phase as [A4 landscape PDF](docs/screenshots/phase/phase.pdf). Semester planning stays separate.
+
+
 ![Colour-coded study wall showing open and practised exercises and a day note](docs/screenshots/folio/20-study-wall.png)
 
 The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, Accomplishments, Insights and Study history. It works in all three layouts. The dedicated Exam prep page is always available.
