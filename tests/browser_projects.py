@@ -76,6 +76,10 @@ def exercise(page, url):
              project_day=14, depends_on=['a']),
         dict(external_id='later', subject_id='mathe', title='Independent', project_day=15)]))
     page.click('[data-exam=wall]')
+    expect(page.locator('.number-block').filter(has_text='Day 14')).to_contain_text('3.4 🔒')
+    page.click('[data-wall=suggest]')
+    assert 'Forward solve' not in page.locator('.study-wall').inner_html()
+    page.click('[data-wall=details]')
     for name in ("Task B","Task C"):
         page.locator(".paper-sheet li").filter(has_text=name).locator("[data-wall=add]").click()
         expect(page.locator(".day-slip")).to_contain_text(name)

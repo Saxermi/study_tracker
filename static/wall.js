@@ -5,6 +5,7 @@ window.StudyWall = (() => {
   const h = escapeHtml;
   const tr = (de,en) => StudyI18n.language === 'en' ? en : de;
   const root = document.querySelector('#page-exams');
+  let compact=true;
   let candidateIds=[];
   let storageKey, preferred, chosenDay, progress, editing, suggestion;
   let draft=null, saving=false;
@@ -159,6 +160,8 @@ window.StudyWall = (() => {
   function reset(owner) {
     storageKey = 'studytracker.wall.' + owner;
     draft=null; saving=false;
+    compact=true;
+    try { compact=localStorage.getItem(storageKey+'.view')!=='details'; } catch {}
     loadZoom();
     preferred = null;
     chosenDay=null; progress=editing=false;
@@ -182,7 +185,7 @@ window.StudyWall = (() => {
       const practiced = !project&&members.every(i=>i.attempts.length);
       const manual = project?undefined:exam.wall?.groups?.[row.id];
       const group = manual ?? row.source;
-      const entry = {id:ref(exam.id,row.id),context,blocked:row.blocked,title:task.title,manual,group,done,practiced,project,
+      const entry = {id:ref(exam.id,row.id),context,blocked:row.blocked,number:row.number,suffix:row.occurrence,title:task.title,manual,group,done,practiced,project,
         partial:!project&&!practiced && members.some(i=>i.attempts.length)};
       byId.set(entry.id,entry);
       if(!groups.has(group)) groups.set(group,[]);
@@ -195,7 +198,74 @@ window.StudyWall = (() => {
       aria-label="${h(label)}" ${disabled?'disabled':''}>${symbol}</button>`;
   }
   const heading = group => /^Day \d+$/.test(group)?tr('Tag ','Day ')+group.slice(4):group || tr('Ohne Woche','Unassigned');
+  // Only change the wall's local projection. Workspace cards keep their titles.
+  function numberSheets(sheets){
+    const blocks=new Map();
+    for(const sheet of sheets){
+      const {exam}=sheet.context;
+      if(!blocks.has(exam.id))blocks.set(exam.id,new Map());
+      const seen=blocks.get(exam.id);
+      const label=sheet.group.match(/^(?:(?:exercise\s+)?sheet|übungsblatt|blatt|sw|woche|week|day|tag|block)\s*[:#-]?\s*\d+(?:[-–/]\d+)?\b|^\d+$/i)?.[0]
+        || (sheet.group?'§'+(seen.size+1):'');
+      seen.set(label,(seen.get(label)||0)+1);
+      sheet.group=label+(seen.get(label)>1?' · '+seen.get(label):'');
+      for(const row of sheet.entries){
+        row.group=sheet.group;
+        row.title=row.number+(row.suffix?' · '+row.suffix:'');
+      }
+    }
+  }
+
+  function compactPapers(sheets,ids){
+    const notes=[];
+    let note;
+    for(const {context,group,entries} of sheets){
+      // Pack small weeks together. A long block may wrap, but is never split.
+      const weight=Math.max(1,Math.ceil(entries.length/4));
+      if(!note||note.context!==context||note.weight+weight>11){
+        note={context,weight:0,parts:[]};
+        notes.push(note);
+      }
+      note.weight+=weight;
+      note.parts.push(`<section class="number-block"><h3>${h(heading(group))}</h3>
+        <ul>${entries.map(row=>line(row,ids)).join('')}</ul></section>`);
+    }
+    return notes.map(({context,parts})=>`<article class="paper-sheet" style="--subject:${context.color}">
+      <h2><button data-zoom="note" type="button">${h(context.label)}</button></h2>
+      <div class="number-groups">${parts.join('')}</div></article>`).join('');
+  }
+
+  function numberLine(row,ids,daily){
+    const {id,title,done,blocked,project,practiced,partial}=row;
+    const status=done?tr('Erledigt','Done'):blocked?tr('Voraussetzung offen','Blocked'):
+      practiced?tr('Wieder offen','Open again'):partial?tr('Teilweise geübt','Partly practiced'):tr('Offen','Open');
+    const source=row.context.label+' / '+heading(row.group);
+    const name=source+' / '+title+' · '+status;
+    const pos=ids.indexOf(id);
+    const number=h(row.number)+(row.suffix?'<sup>'+row.suffix+'</sup>':'');
+    const ink=`<span class="ink">${number}</span>${blocked&&!done?' 🔒':''}`;
+    const stateClass=done?'marked':practiced?'reopened':partial?'partly-marked':'';
+    if(draft&&!daily){
+      const selected=pos<0&&draft.has(id);
+      return `<li class="wall-line draft-line ${stateClass}"><button class="wall-title" data-wall="toggle"
+        data-key="${h(id)}" aria-label="${h(name)}" aria-pressed="${selected}" ${pos>=0?'disabled':''}>
+        ${ink}<b>${selected?'✓':pos>=0?'':'+'}</b></button></li>`;
+    }
+    const check=done?tr('Wieder öffnen','Reopen'):project?tr('Erledigen','Mark done'):tr('Als geübt markieren','Mark practiced');
+    const add=pos<0?tr('Auf den Tageszettel','Add to day note'):tr('Entfernen','Remove');
+    return `<li class="wall-line ${stateClass}">
+      ${daily?`<small class="slip-source" style="--subject:${row.context.color}">${h(source)}</small>`:''}
+      <div class="number-tools">
+        ${control(done?'retry':'mark',id,`<span class="wall-tick">${done?'✓':''}</span>`,check+' · '+name)}
+        ${control('reveal',id,ink,tr('Aufgabe ansehen','View task')+' · '+name)}
+        ${daily?control('up',id,'↑',tr('Nach oben','Move up')+' · '+name,pos===0)+
+          control('down',id,'↓',tr('Nach unten','Move down')+' · '+name,pos===ids.length-1):''}
+        ${control(pos<0?'add':'remove',id,pos<0?'+':'−',add+' · '+name)}
+      </div></li>`;
+  }
+
   function line(row, ids, daily=false) {
+    if(compact)return numberLine(row,ids,daily);
     const {id,title,group,manual,done,practiced,partial} = row;
     const pos = ids.indexOf(id);
     const description = row.context.label+' / '+heading(group)+' / '+title;
@@ -249,7 +319,7 @@ window.StudyWall = (() => {
       const course=subject(e.subject_id);
       const name=course.name;
       const dateLabel=new Date(e.deadline+'T12:00').toLocaleDateString(StudyI18n.locale());
-      const base=name+' / '+e.title+' / '+dateLabel;
+      const base=name+(compact&&!progress?'':' / '+e.title)+' / '+dateLabel;
       const n=(labels.get(base)||0)+1;
       labels.set(base,n);
       const full=base+(n>1?' ('+n+')':'');
@@ -302,11 +372,14 @@ window.StudyWall = (() => {
       for(const [key,row] of rows.byId)byId.set(key,row);
       for(const [group,entries] of rows.groups)sheets.push({group,entries,context});
     }
-    const header=`<section class="study-wall" data-exam-id="${h(exam?.id||'')}" data-day="${currentDay()}">
+    const header=`<section class="study-wall ${compact?'compact-wall':''}" data-exam-id="${h(exam?.id||'')}" data-day="${currentDay()}">
       <header class="wall-head"><h1>${tr('Lernwand','Study wall')}</h1>
         <select id="wall-exam" aria-label="${tr('Prüfung','Exam')}">
           <option value="">${tr('Alle Fächer','All subjects')}</option>
           ${contexts.map(c=>`<option value="${h(c.exam.id)}" ${exam===c.exam?'selected':''}>${h(c.full)}</option>`).join('')}</select>
+        ${progress?'':`<div class="wall-mode">
+          <button class="btn outline" data-wall="numbers" aria-pressed="${compact}">${tr('Nummern','Numbers')}</button>
+          <button class="btn outline" data-wall="details" aria-pressed="${!compact}">${tr('Mit Titeln','With titles')}</button></div>`}
         <button class="btn outline" data-wall="progress">${progress?tr('Zurück zur Wand','Back to wall'):tr('Fortschritt','Progress')}</button>
         <button class="btn outline" data-exam="list">${tr('Aufgabenliste','Exercise list')}</button>
       </header>`;
@@ -317,6 +390,7 @@ window.StudyWall = (() => {
     const compare=(a,b)=>a.localeCompare(b,StudyI18n.locale(),{numeric:true});
     sheets.sort((a,b)=>compare(a.context.label,b.context.label) ||
       Number(!a.group)-Number(!b.group) || compare(a.group,b.group));
+    if(compact)numberSheets(sheets);
     const labels=[...new Set(sheets.map(s=>s.group))];
     const missing=exam?[]:activeSubjects().filter(course=>!exams.some(e=>e.subject_id===course.id));
     const day=currentDay(), tomorrow=day===date(1);
@@ -337,13 +411,14 @@ window.StudyWall = (() => {
     const ids = note(day);
     const stacks=new Map();
     for(const {group,entries,context} of sheets){
+      if(compact)break;
       const sid=context.exam.subject_id;
       if(!stacks.has(sid))stacks.set(sid,[]);
       stacks.get(sid).push(`<article class="paper-sheet" style="--subject:${context.color}">
         <strong class="sheet-subject">${h(context.label)}</strong><h2><button data-zoom="note" type="button" aria-label="${h(context.label+' / '+heading(group))} — 100%">${h(heading(group))}</button></h2>
         <ul>${entries.map(row=>line(row,ids)).join('')}</ul></article>`);
     }
-    const papers=[...stacks.values()].map(notes=>stacks.size===1?notes.join(''):
+    const papers=compact?compactPapers(sheets,ids):[...stacks.values()].map(notes=>stacks.size===1?notes.join(''):
       `<div class="course-stack">${notes.join('')}</div>`).join('');
     const candidates = [...byId.values()].filter(row=>!row.done&&!row.blocked&&!ids.includes(row.id));
     candidateIds=candidates.map(row=>row.id);
@@ -354,11 +429,13 @@ window.StudyWall = (() => {
     const left=previousView?.scrollLeft, top=previousView?.scrollTop;
     host.innerHTML = `${header}
       ${draft?`<div class="wall-guide">${tr('Zeilen antippen, auch in anderen Fächern. Speichern ergänzt den Tageszettel in deiner Reihenfolge.','Tap rows across subjects. Save appends them to the day note in your chosen order.')}</div>`:`
-      <div class="wall-guide"><span>${editing?
+      <div class="wall-guide"><span>${compact?
+        tr('Nummer öffnet die Aufgabe · Kästchen markiert · + zum Tageszettel · # Position im Block · 🔒 Voraussetzung offen',
+           'Number opens task · Box marks it · + adds to day note · # position in block · 🔒 prerequisite open'):editing?
         tr('Blatt oder Woche eintragen. Leer speichern für „Ohne Woche“.','Enter a sheet or week. Save blank to ungroup.'):
         shown.some(c=>c.exam.kind==='project')?tr('Mit + Aufgaben aus beliebigen Blöcken vorziehen. Projekthaken erledigen To-dos; Prüfungshaken markieren Übung.','Use + to pull tasks from any block. Project checks complete to-dos; exam checks mark practice.'):tr('Mit + frei aus allen Blättern wählen. Aufgabe antippen zum Markieren, Haken zum Wiederholen.',
            'Pick from any sheet with +. Tap a title to highlight it or a check to retry.')}</span>
-        ${control('edit','',editing?tr('Fertig','Done'):tr('Wochen zuordnen','Assign weeks'),tr('Wochen zuordnen','Assign weeks'))}
+        ${compact?'':control('edit','',editing?tr('Fertig','Done'):tr('Wochen zuordnen','Assign weeks'),tr('Wochen zuordnen','Assign weeks'))}
       </div>`}
       ${zoomBar()}
       <div class="wall-viewport"><div class="wall-frame"><div class="paper-board">
@@ -397,6 +474,27 @@ window.StudyWall = (() => {
     const host=target.closest('.study-wall');
     const daily=!!target.closest('.day-slip');
     if(saving)return;
+    if(action==='numbers'||action==='details'){
+      compact=action==='numbers';
+      editing=false;
+      try { localStorage.setItem(storageKey+'.view',action); } catch {}
+      window.renderExams();
+      root.querySelector('[data-wall="'+action+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='reveal'){
+      const [eid,tid]=JSON.parse(key);
+      const row=state.exams.find(e=>e.id===eid)?.wall_rows.find(r=>r.id===tid);
+      if(!row)return;
+      const task=taskById(tid);
+      const details=[...new Set([tid,...row.members])].map(id=>{
+        const t=taskById(id);
+        return (id===tid?'':'<h3>'+h(t.title)+'</h3>')+'<p>'+h(t.description||'')+'</p>';
+      }).join('');
+      modalOpen('wall-task',task.title,tr('Aufgabe','Task'),'<div class="modal-form wall-details">'+details+'</div>');
+      document.querySelector('#modal-close').focus();
+      return;
+    }
     if(action==='progress'){
       progress=!progress;
       window.renderExams();

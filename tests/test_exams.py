@@ -28,6 +28,19 @@ class ExamTest(unittest.TestCase):
         return self.api('/api/exams', dict(action=action, exam_id=self.eid,
                                             task_id=self.tid, **kwargs))['state']
 
+    def test_wall_numbers_keep_deselected_slots_and_ignore_topic_numbers(self):
+        titles = ['Problem 6-10 A', 'Problem 6-10 B', 'Interpolation 2025', '11.4 Iteration', 'AISE Q3.4 Solver']
+        state = self.change('import', payload=dict(format='studytracker.tasks.v1', batch_id='numbers',
+                            tasks=[dict(subject_id='mathe', title=t, external_id=str(i), source_week='SW1')
+                                   for i,t in enumerate(titles)]))
+        exam = state['exams'][0]
+        rows = server.wall_view(state)['exams'][0]['wall_rows']
+        self.assertEqual([r['number'] for r in rows], ['6-10','6-10','#3','11.4','3.4'])
+        self.assertEqual([r['occurrence'] for r in rows[:2]], [1,2])
+        exam['items'][0]['selected'] = False
+        self.assertEqual(server.wall_view(state)['exams'][0]['wall_rows'], rows[1:])
+        self.assertNotIn('number', exam['items'][0])
+
     def test_snapshot_is_explicit_stable_and_non_recursive(self):
         path = '/api/tasks/' + self.tid
         self.api(path, dict(status='done'), 'PATCH')
