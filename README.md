@@ -86,6 +86,8 @@ The generator creates a new, validated backup without reading your personal prof
 
 ## Exam mode
 
+[Overview and Accomplishments](docs/EXAM_PREP.md#focus-and-progress) show the current focus task, upcoming plan dates and progress stacks. The planner counts study blocks by subject for the phase or month.
+
 **Exam mode → Exam prep → Exam planner** opens a [monthly exam calendar](docs/EXAM_PREP.md#exam-planner) with one-click study blocks, free days, milestones, live deadlines and optional personal-calendar JSON import. Print the phase as [A4 landscape PDF](docs/screenshots/phase/phase.pdf). Semester planning stays separate.
 
 The default **Numbers** view groups multiple weeks on each subject note. Tap a number to reveal the task, its box to mark or reopen it, and **+** to add it to the day note. **#** indicates a position within a block. Small superscripts distinguish repeated numbers. [With titles](docs/screenshots/folio/36-wall-titles.png) restores the detailed view. The browser remembers your choice per account.

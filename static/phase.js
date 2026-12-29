@@ -58,10 +58,54 @@ window.ExamPhase=(()=>{
         dayCell(p,new Date(first.getFullYear(),first.getMonth(),i-skip+1,12),dates)).join('')}
       </div></article>`;
   }
-  function render(el){
-    if(owner!==accountEpoch){
-      owner=accountEpoch;opened=false;id=plans().at(-1)?.id;draft=blank();tool=null;offset=0;
+  function totals(p,courses,prefix=''){
+    const counts=new Map();
+    for(const [date,day] of Object.entries(p.days)){
+      if(date<p.start||date>p.end||!date.startsWith(prefix)||day.free)continue;
+      for(const sid of day.blocks)counts.set(sid,(counts.get(sid)||0)+1);
     }
+    return courses.map(s=>`<div class="block-count" ${color(s.id)}><span>${h(alias(s.id))} · ${h(s.name)}</span><b>${counts.get(s.id)||0}</b></div>`).join('');
+  }
+  function agenda(){
+    const p=plans().at(-1), start=today(), lines=new Map();
+    const end=active().map(e=>e.deadline).sort().at(-1)||p?.end;
+    const short=sid=>p?.aliases[sid]||subject(sid).name.slice(0,4);
+    function add(date,text){
+      if(date<start)return;
+      if(!lines.has(date))lines.set(date,[]);
+      lines.get(date).push(text);
+    }
+    for(const e of active())add(e.deadline,'◆ '+h(e.title));
+    if(p){
+      for(const [date,day] of Object.entries(p.days)){
+        if(date<p.start||date>end)continue;
+        if(day.free)add(date,tr('Freier Tag','Free day'));
+        for(const sid of day.blocks)add(date,`<b ${color(sid)}>${h(short(sid))}</b>`);
+        for(const m of day.milestones)add(date,'⚑ '+h(short(m.subject)+' · '+m.text));
+      }
+      for(const e of p.events)if(e.date>=p.start&&e.date<=end)add(e.date,'◷ '+eventText(e));
+    }
+    const dates=[...lines.keys()].sort().slice(0,5);
+    return `<section class="space-view exam-agenda" data-no-translate><div class="space-head">
+      <h2>${title()} · ${tr('Nächste Tage','Coming up')}</h2>
+      <button class="btn outline" data-space="planner">${tr('Plan öffnen','Open planner')} →</button></div>
+      <div>${dates.map(date=>`<article><strong>${new Date(date+'T12:00').toLocaleDateString(StudyI18n.locale(),{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</strong>
+        <div>${lines.get(date).map(x=>`<span>${x}</span>`).join('')}</div></article>`).join('')||tr('Noch keine Einträge','No entries yet')}</div></section>`;
+  }
+  function openLatest(){
+    if(!ExamSpace.active)return;
+    initialize();
+    id=plans().at(-1)?.id;offset=0;opened=true;
+    showPage('exams');
+  }
+  let countMonth='';
+  function initialize(){
+    if(owner!==accountEpoch){
+      owner=accountEpoch;opened=false;id=plans().at(-1)?.id;draft=blank();tool=null;offset=0;countMonth='';
+    }
+  }
+  function render(el){
+    initialize();
     if(!ExamSpace.active){opened=false;return false;}
     if(!opened)return false;
     if(id&&!plans().some(p=>p.id===id))id=plans().at(-1)?.id;
@@ -80,6 +124,8 @@ window.ExamPhase=(()=>{
     const months=p.end?monthIndex(p.end)-monthIndex(p.start)+1:0;
     if(offset>=months)offset=0;
     const valid=p.end&&p.start<=p.end;
+    const periods=[...new Set(Object.keys(p.days).filter(d=>d>=p.start&&d<=p.end&&p.days[d].blocks.length).map(d=>d.slice(0,7)))].sort();
+    if(!periods.includes(countMonth))countMonth='';
     el.innerHTML=`<section class="phase">
       <header><h1>${title()}</h1>${button('back',tr('Zurück','Back'))}
       <select id="pc-phase" aria-label="${tr('Phase','Phase')}">
@@ -97,6 +143,10 @@ window.ExamPhase=(()=>{
         ${button('free',tr('╱ Freier Tag','╱ Free day'),`aria-pressed="${tool==='free'}"`)}
         ${button('mark',tr('⚑ Meilenstein','⚑ Milestone'),`aria-pressed="${tool==='mark'}"`)}
         <p>${tr('Werkzeug wählen, dann auf einen Tag klicken. Freie Tage erneut anklicken zum Aufheben.','Pick a tool, then click a day. Click a free day again with the same tool to clear it.')}</p>
+        <section class="block-stats"><label>${tr('Blöcke je Fach','Blocks per subject')}
+          <select id="block-month"><option value="">${tr('Ganze Phase','Whole phase')}</option>
+          ${periods.map(m=>`<option ${m===countMonth?'selected':''}>${m}</option>`).join('')}</select></label>
+          ${totals(p,courses,countMonth)}</section>
       </aside><div class="pc-months">
         ${months>12?`<nav>${button('prev','←',offset?'':'disabled')} ${offset+1}–${Math.min(offset+12,months)} / ${months} ${button('next','→',offset+12>=months?'disabled':'')}</nav>`:''}
         ${Array.from({length:Math.min(12,months-offset)},(_,i)=>month(p,monthIndex(p.start)+offset+i,dates,courses)).join('')}
@@ -175,7 +225,9 @@ window.ExamPhase=(()=>{
   root.addEventListener('change',async e=>{
     const el=e.target;
     if(busy&&el.closest('.phase')){render(root);return;}
+    if(el.id==='block-month'){countMonth=el.value;render(root);return;}
     if(el.id==='pc-phase'){
+      countMonth='';
       id=el.value||null;draft=blank();offset=0;render(root);
     }else if(el.id==='pc-start'){
       const p=plan();
@@ -234,5 +286,5 @@ window.ExamPhase=(()=>{
     if(root.matches(".visible")&&root.querySelector(".phase"))document.head.append(paper);
   });
   window.addEventListener("afterprint",()=>paper.remove());
-  return {render,entry};
+  return {render,entry,agenda,openLatest};
 })();
