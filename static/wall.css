@@ -202,7 +202,6 @@ li:nth-child(even).marked .ink {
 .wall-viewport:is(.is-small,.is-large) .paper-board {
   position:absolute; top:0; left:0; transform-origin: top left;
 }
-.wall-viewport.is-large { overflow:auto; max-height: calc(100dvh - 120px); }
 .wall-viewport:is(.is-small,.is-large) .day-slip { position:static; }
 .wall-viewport.is-small .course-stack { display:contents; }
 .wall-viewport .wide-board { display:grid; align-items:start; grid-template-columns:minmax(0,1fr) 290px; }
@@ -268,3 +267,23 @@ li:nth-child(even).marked .ink {
   .wall-selection [data-wall=commit],.wall-selection [data-wall=cancel] { grid-row:3; }
   .practice-meter.overall { font-size:15px; }
 }
+
+/* Keep the reading column elsewhere. The wall needs the full workspace. */
+.main-inner:has(#page-exams.visible .study-wall) {
+  max-width:none;
+  min-width:0;
+  padding-inline:clamp(12px,2vw,36px);
+}
+.wall-viewport .narrow-board { display:flex; flex-direction:column; align-items:stretch; }
+.exam-row > div { min-width:0; }
+.exam-row .baseline-choice { max-width:100%; min-width:0; width:min(100%,32rem); }
+.exam-row .baseline-choice select { min-width:0; width:100%; }
+.attempt-history { overflow-wrap:anywhere; }
+.attempt-history table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:14px; }
+.attempt-history :is(th,td) { text-align:start; padding:8px 4px; border-bottom:1px solid var(--line); }
+.attempt-history th:first-child { width:30%; }
+.attempt-history .delta { display:block; background:linear-gradient(to right,transparent 49%,var(--muted) 49% 51%,transparent 51%); }
+.attempt-history .delta i { display:block; height:8px; background:var(--primary); }
+.attempt-history article { margin-block:24px; }
+.rating-bar { display:grid; grid-template-columns: minmax(0,10rem) 4rem 2rem minmax(32%,1fr); gap:6px; align-items:center; margin:10px 0; font-variant-numeric:tabular-nums; }
+.rating-bar .delta { background-color:var(--line); padding-block:4px; }

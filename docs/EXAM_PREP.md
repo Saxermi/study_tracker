@@ -68,6 +68,14 @@ Use **All subjects** to see the papers for every active exam together. Each subj
 ![Temporary wall selection across subject and source-week groups](screenshots/folio/21-wall-selection.png)
 
 ## 4. Work, review and repeat
+### Compare practice attempts
+
+In **Exercise list**, pick a source under **Compare after saving**. A **Possible match** is a hint in the same subject. Check the title, task ID suffix, exam, attempt number and time. Select **View previous rating** to inspect it separately, or leave it closed until after saving. Leave **None selected** to skip linking. You can also inspect ratings later in the list, including after a retry.
+
+**Log attempt** starts blank. After a successful save, **Then and now** compares the chosen snapshot with the new rating. Self and GPT stay separate. A dash means no comparable value. Zero help is a real score. **Study wall → Progress → Rating changes** plots each linked attempt once in chronological order. Negative bars mean a lower score on that scale. Outcomes appear as text. Expand **Details** for qualitative feedback. Later edits to semester ratings leave saved comparisons intact. Existing attempts without a link retain their original data.
+
+**Surprise me** and **Another idea** skip finished tasks, tasks already on the selected note and blocked tasks. For project or exam imports, use `"depends_on": ["setup", "mesh"]` with the prerequisite tasks' external IDs in the same deadline. A labelled description line such as `Dependencies: Q3.3` can also reference a unique task title, external ID or leading Q number. Unknown or ambiguous references stay blocked. Work blocks alone never create prerequisites. A prerequisite must be marked complete in this project or practiced in this exam. Adding it to the note is insufficient. Reopen a task to get an empty box again while retaining all earlier attempts.
+
 
 **Today** shows the current day note. In exam Kanban, the Open, Today and Practiced lanes show current practice status. Start focus on an open exercise or use the general timer. Sessions started from an exam card retain its exam and exercise identity, including across repeated sessions or mode changes. The timer also supports free exam study without an exercise. Save the session when done; use the separate practice/attempt controls to record completion. [See an exam-linked focus session](screenshots/folio/25b-exam-focus.png). A practice attempt is not the same as a correct answer.
 

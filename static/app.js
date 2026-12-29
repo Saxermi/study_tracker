@@ -641,7 +641,8 @@ async function saveExerciseReview(){
  try{
   const examId=$('#review-form')?.dataset?.examId;
   const result=examId
-    ? await mutate('/api/exams','POST',{action:'attempt',exam_id:examId,task_id:taskId,self:reviewDraft,gpt:g.data})
+    ? await mutate('/api/exams','POST',{action:'attempt',exam_id:examId,task_id:taskId,
+        compare:JSON.parse($('#review-form').dataset.compare||'null'),self:reviewDraft,gpt:g.data})
     : await mutate('/api/tasks/'+taskId+'/review','PATCH',{self:reviewDraft,gpt:g.data});
   if(!result)return false;
   const saved=examId ? result.attempt?.gpt : result.state?.tasks?.find(t=>t.id===taskId)?.exercise_review_gpt??null;
@@ -652,6 +653,7 @@ async function saveExerciseReview(){
   }
   reviewGptDraft=saved;reviewGptOriginalText=saved?JSON.stringify(saved,null,2):'';reviewGptCleared=false;
   modalClose();toast(examId?(en?'Attempt saved.':'Versuch gespeichert.'):en?'Assessments saved and GPT feedback verified.':'Bewertungen gespeichert und GPT-Feedback überprüft.');
+  if(examId&&result.attempt?.baseline)ExamHistory.saved(result.attempt,taskId);
   return true;
  }finally{
   reviewSaving=false;

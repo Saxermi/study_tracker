@@ -21,6 +21,8 @@ Unter **Prüfungen → + Prüfung oder Abgabe** wählst du **Art → Projekt / A
 - To-dos einzeln hinzufügen, den Block ändern, erledigen oder wieder öffnen. Keine Übungsbewertungen nötig. Bestehende Übungsversuche und Lernzeiten bleiben erhalten.
 - Projektfortschritt erscheint separat in den Erfolgen; **Projekt archivieren** und später wiederherstellen. Eine überschrittene Deadline sperrt offene Projekt-To-dos nicht.
 
+**Versuche vergleichen.** Wähle in der Aufgabenliste eine frühere Bewertung aus. Du kannst sie separat ansehen oder erst nach dem Speichern vergleichen. Der neue Versuch startet leer. Unter **Lernwand → Fortschritt** siehst du die Veränderungen. Zufallstipps berücksichtigen explizite Abhängigkeiten über `depends_on`. [Anleitung (EN)](docs/EXAM_PREP.md#compare-practice-attempts)
+
 [Beispiel-JSON](examples/project-task-import.json) · [Ausführliche Anleitung](docs/EXAM_PREP.md#project-mode)
 
 **Einstellungen → Design:** Folio (Standard), Modern oder Legacy (ursprüngliches Layout). Alle Layouts unterstützen den Prüfungsmodus.

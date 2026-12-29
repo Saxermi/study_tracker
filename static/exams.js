@@ -126,7 +126,7 @@
       updateControls();
     }
   }
-  function taskRow(t,item) {
+  function taskRow(t,item,byTask) {
     const id=t.id, included=item?.selected;
     const history=item?.attempts||[];
     const match=t.possible_match;
@@ -139,11 +139,11 @@
       ${repeated.has(t.id)?`<small> · ${tr('Bereits importiert','Already imported')}</small>`:''}
       ${t.source_week?`<small> · ${h(t.source_week)}</small>`:''}
       ${match?`<p class="exam-match">${tr('Möglicher Treffer','Possible match')} · ${reason} — ${h(match.title)}</p>`:''}
-      ${evidence(latest(t,item,source))}
+      ${ExamHistory.picker(t,!archived&&included&&!item.done,byTask)}
       ${t.description?`<details><summary>${tr('Beschreibung','Description')}</summary><p>${h(t.description)}</p></details>`:''}
       ${history.length?`<details><summary>${tr('Versuche','Attempts')} (${history.length})</summary>
         ${history.slice().reverse().map(a=>`<p>${new Date(a.at).toLocaleString(StudyI18n.locale())}</p>
-          ${a.self?tr('Selbst','Self')+evidence(a.self):''}${a.gpt?'GPT'+evidence(a.gpt):''}`).join('')}</details>`:''}</div>
+          ${ExamHistory.comparison(a)}${!a.baseline&&a.self?tr('Selbst','Self')+evidence(a.self):''}${!a.baseline&&a.gpt?'GPT'+evidence(a.gpt):''}`).join('')}</details>`:''}</div>
       <div class="exam-actions">${archived?'':included?
         (item.done?button('retry',tr('Noch einmal','Retry'),id):button('attempt',tr('Versuch erfassen','Log attempt'),id,'primary'))+
         button('remove',tr('Abwählen','Deselect'),id):
@@ -156,8 +156,8 @@
     const completed=tasks.filter(x=>x.done).length, today=localDate(new Date());
     const onToday=new Set(e.wall?.days?.[today]||[]);
     const ordered=tasks.slice().sort((a,b)=>(a.row.project_day??Infinity)-(b.row.project_day??Infinity));
-    const next=ordered.find(x=>!x.done), nextBlock=next?.row.project_day;
-    const suggested=next?ordered.filter(x=>!x.done&&x.row.project_day===nextBlock&&!onToday.has(x.row.id)):[];
+    const next=ordered.find(x=>!x.done&&!x.row.blocked), nextBlock=next?.row.project_day;
+    const suggested=next?ordered.filter(x=>!x.done&&!x.row.blocked&&x.row.project_day===nextBlock&&!onToday.has(x.row.id)):[];
     const groups=new Map();
     const mode=['all','open','solved','selected'].includes(filter)?filter:'all';
     for(const x of ordered){
@@ -203,6 +203,7 @@
   }
 
   function practice(e) {
+    const byTask=ExamHistory.indexAttempts();
     const links=new Map(e.items.map(i=>[i.task_id,i]));
     const tasks=state.tasks.filter(t=>links.has(t.id)||t.subject_id===e.subject_id).concat((state.exam_tasks||[]).filter(t=>t.exam_id===e.id));
     const chosen=tasks.filter(t=>links.get(t.id)?.selected);
@@ -231,7 +232,7 @@
       <div class="exam-tools"><input id="exam-search" type="search" value="${h(query)}" placeholder="${tr('Aufgaben durchsuchen','Search tasks')}" aria-label="${tr('Suche','Search')}">
       <label>${tr('Bewertung','Feedback')} <select id="exam-source"><option value="self">${tr('Selbst','Self')}</option><option value="gpt" ${source==='gpt'?'selected':''}>GPT</option></select></label></div>
       ${filter==='review'?`<p>${tr('Teilweise oder falsch, Problem, Lernlücke oder Hilfe ab 3/5.','Partial or incorrect, issue, skill gap or help of 3/5 or more.')} ${h(patterns.join(separator()))}</p>`:''}
-      ${groups[filter][1].map(t=>taskRow(t,links.get(t.id))).join('')}
+      ${groups[filter][1].map(t=>taskRow(t,links.get(t.id),byTask)).join('')}
       <p id="exam-empty">${tr('Keine passenden Aufgaben.','No matching tasks.')}</p>
       </div>${archived?'':availability(e)}</div>`;
   }
@@ -291,6 +292,10 @@
     }
   });
   root.addEventListener('change',async event=>{
+    if(event.target.matches('.baseline-choice select')){
+      event.target.closest('.baseline-choice').querySelector('button').disabled=!event.target.value;
+      return;
+    }
     const {id,value}=event.target;
     if(id==='exam-file'){
       const file=event.target.files[0];
@@ -351,7 +356,7 @@
     }
     if(action==='project-next-today'){
       const e=current(), links=new Map(e.items.map(i=>[i.task_id,i]));
-      const open=e.wall_rows.filter(r=>!links.get(r.id)?.project_completed_at)
+      const open=e.wall_rows.filter(r=>!r.blocked&&!links.get(r.id)?.project_completed_at)
         .sort((a,b)=>(a.project_day??Infinity)-(b.project_day??Infinity));
       if(!open.length)return;
       const date=localDate(new Date());
@@ -410,9 +415,14 @@
     else if(action==='archive'){archived=!archived;selected=null;filter='all';query='';render()}
     else if(action==='pick'){selected=id;filter=!isProject(current())&&current().items.some(item=>item.selected)?'selected':'all';query='';render()}
     else if(action==='filter'){filter=id;query='';render()}
+    else if(action==='previous'){
+      ExamHistory.preview(taskById(id),b.closest('.baseline-choice').querySelector('select'));
+    }
     else if(action==='attempt'){
+      const compare=b.closest('.exam-row').querySelector('.baseline-choice select')?.value;
       const t=taskById(id);
       openTaskReview(id,{...t,practiceAttempt:true,exercise_review:null,exercise_review_gpt:null});
+      if(compare)document.querySelector('#review-form').dataset.compare=compare;
       document.querySelector('#review-form').dataset.examId=current().id;
       document.querySelector('#review-form .modal-actions [type=submit]').textContent=tr('Versuch speichern','Save attempt');
       document.querySelector('.modal-header h2').textContent=tr('Neuer Versuch','New attempt')+separator()+t.title;

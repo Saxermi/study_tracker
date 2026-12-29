@@ -5,6 +5,7 @@ window.StudyWall = (() => {
   const h = escapeHtml;
   const tr = (de,en) => StudyI18n.language === 'en' ? en : de;
   const root = document.querySelector('#page-exams');
+  let candidateIds=[];
   let storageKey, preferred, chosenDay, progress, editing, suggestion;
   let draft=null, saving=false;
   function pending(day) {
@@ -89,10 +90,11 @@ window.StudyWall = (() => {
     const available=Math.max(1,innerHeight-inset-14);
     function measure(percent) {
       const scale=percent/100;
-      const logicalWidth=Math.floor(width/Math.min(1,scale));
+      const logicalWidth=Math.floor(width/scale);
       view.classList.toggle('is-small',percent<100);
       view.classList.toggle('is-large',percent>100);
       board.classList.toggle('wide-board',percent<100 && logicalWidth>=650);
+      board.classList.toggle('narrow-board',logicalWidth<650);
       board.style.width=percent===100?'':logicalWidth+'px';
       board.style.transform=percent===100?'':`scale(${scale})`;
       return Math.ceil(board.offsetHeight*scale);
@@ -109,7 +111,7 @@ window.StudyWall = (() => {
     }
     const height=measure(zoom);
     frame.style.height=zoom===100?'':height+'px';
-    frame.style.width=zoom>100?zoom+'%':'';
+    frame.style.width='';
     if(zoom<=100){ view.scrollLeft=0;view.scrollTop=0; }
     bar.querySelector('output').textContent=zoom+'%';
     const slider=bar.querySelector('input[type=range]');
@@ -180,7 +182,7 @@ window.StudyWall = (() => {
       const practiced = !project&&members.every(i=>i.attempts.length);
       const manual = project?undefined:exam.wall?.groups?.[row.id];
       const group = manual ?? row.source;
-      const entry = {id:ref(exam.id,row.id),context,title:task.title,manual,group,done,practiced,project,
+      const entry = {id:ref(exam.id,row.id),context,blocked:row.blocked,title:task.title,manual,group,done,practiced,project,
         partial:!project&&!practiced && members.some(i=>i.attempts.length)};
       byId.set(entry.id,entry);
       if(!groups.has(group)) groups.set(group,[]);
@@ -204,7 +206,7 @@ window.StudyWall = (() => {
     const add = pos<0 ? tr('Auf den Tageszettel','Add to day note') : tr('Vom Tageszettel nehmen','Remove from day note');
     const titleButton = `<button type="button" class="wall-title" data-wall="${action}" data-key="${h(id)}"
         title="${label}" aria-label="${h(description)} — ${status}. ${label}">
-        <span class="wall-tick" aria-hidden="true">${done?'✓':practiced?'↻':''}</span>
+        <span class="wall-tick" aria-hidden="true">${done?'✓':''}</span>
         <span><span class="ink">${h(title)}</span>${!done&&(practiced||partial)?`<small>${status}</small>`:''}</span>
       </button>`;
     const remove = control('remove',id,'−',add+' — '+description);
@@ -215,7 +217,7 @@ window.StudyWall = (() => {
       return `<li class="wall-line draft-line ${done?'marked':practiced?'reopened':''}">
         <button class="wall-title" data-wall="toggle" data-key="${h(id)}" aria-pressed="${selected}"
           aria-label="${h(description)} — ${status}${saved?' / '+onNote:''}" ${saved?'disabled':''}>
-          <span class="wall-tick" aria-hidden="true">${done?'✓':practiced?'↻':''}</span>
+          <span class="wall-tick" aria-hidden="true">${done?'✓':''}</span>
           <span><span class="ink">${h(title)}</span>${saved?`<small>${onNote}</small>`:practiced&&!done||partial?`<small>${status}</small>`:''}</span>
           <b aria-hidden="true">${selected?'✓':saved?'':'+'}</b>
         </button></li>`;
@@ -309,7 +311,7 @@ window.StudyWall = (() => {
         <button class="btn outline" data-exam="list">${tr('Aufgabenliste','Exercise list')}</button>
       </header>`;
     if(progress){
-      host.innerHTML=header+progressView([...byId.values()])+'</section>';
+      host.innerHTML=header+progressView([...byId.values()])+ExamHistory.graph(shown.map(c=>c.exam))+'</section>';
       return;
     }
     const compare=(a,b)=>a.localeCompare(b,StudyI18n.locale(),{numeric:true});
@@ -343,7 +345,8 @@ window.StudyWall = (() => {
     }
     const papers=[...stacks.values()].map(notes=>stacks.size===1?notes.join(''):
       `<div class="course-stack">${notes.join('')}</div>`).join('');
-    const candidates = [...byId.values()].filter(row=>!row.done&&!ids.includes(row.id));
+    const candidates = [...byId.values()].filter(row=>!row.done&&!row.blocked&&!ids.includes(row.id));
+    candidateIds=candidates.map(row=>row.id);
     const pick = !editing && candidates.find(row=>row.id===suggestion);
     const previous = !tomorrow && day!==date(0)?[]:note(date(tomorrow?0:-1)).filter(id=>!ids.includes(id)&&!byId.get(id).done);
     const today = tr('Heute','Today'), next = tr('Morgen','Tomorrow');
@@ -371,6 +374,7 @@ window.StudyWall = (() => {
             ${pick?`<div><small>${h(pick.context.label+" / "+heading(pick.group))}</small>
               ${control('add',pick.id,'+ '+h(pick.title),tr('Auf den Zettel','Add to note')+' — '+pick.title)}</div>`:''}
           </div>`:''}
+          ${!candidates.length&&!editing&&!draft?`<p>${tr('Keine weitere ausführbare Aufgabe.','No other ready tasks.')}</p>`:''}
           ${previous.length&&!draft?`<details><summary>${tomorrow?tr('Von heute übernehmen','Carry from today'):tr('Von gestern übernehmen','Carry from yesterday')}</summary>
             ${previous.map(id=>control('add',id,'+ '+h(byId.get(id).context.label+' / '+heading(byId.get(id).group)+' / '+byId.get(id).title),tr('Übernehmen','Carry over')+' — '+byId.get(id).context.label+' / '+byId.get(id).title)).join('')}</details>`:''}
         </aside>
@@ -430,9 +434,8 @@ window.StudyWall = (() => {
       return;
     }
     if(action==='suggest'){
-      const ids=[...host.querySelectorAll('.wall-sheets [data-wall=add]')]
-        .filter(b=>b.closest('li').querySelector('[data-wall=mark]')).map(b=>b.dataset.key);
-      const options=ids.length>1?ids.filter(id=>id!==suggestion):ids;
+      if(!candidateIds.length)return;
+      const options=candidateIds.length>1?candidateIds.filter(id=>id!==suggestion):candidateIds;
       suggestion=options[Math.floor(Math.random()*options.length)];
       window.renderExams();
     }else if(action==='edit'||action==='today'||action==='tomorrow'){
@@ -459,7 +462,7 @@ window.StudyWall = (() => {
       }
     }
     const same=buttons.filter(b=>b.dataset.key===key && !!b.closest('.day-slip')===daily);
-    const focus=same.find(b=>b.dataset.wall===action&&!b.disabled) ||
+    const focus=(action==='suggest'&&next.querySelector('[data-wall=suggest]')) || same.find(b=>b.dataset.wall===action&&!b.disabled) ||
       same.find(b=>b.dataset.wall===({mark:'retry',retry:'mark',add:'remove',remove:'add'})[action]) ||
       same[0] || buttons.find(b=>b.dataset.key===key) || next.querySelector('[data-wall=today]');
     focus?.focus({preventScroll:true});
