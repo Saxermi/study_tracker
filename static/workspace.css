@@ -81,3 +81,9 @@
   color:#253448; padding:16px; font:400 26px/32px WallKalam,cursive;
   border-left:5px double #dc8878; overflow-wrap:anywhere;
 }
+.exam-agenda article { padding:0; border-radius:9px; overflow:hidden; box-shadow:0 3px 7px #3025080c; }
+.exam-agenda article strong { display:block; background:color-mix(in srgb,var(--muted) 10%,var(--surface)); padding:10px 14px; font-size:14px; border-bottom:1px solid var(--line); }
+.exam-agenda article div { margin:0; padding:12px; }
+.exam-agenda :is(b,em) { display:block; border-radius:4px; padding:5px 9px; }
+.exam-agenda em { font:600 13px/1.4 system-ui; border-left:4px solid var(--course); background:color-mix(in srgb,var(--course) 12%,transparent); }
+.exam-agenda .agenda-off { --course:var(--muted); }

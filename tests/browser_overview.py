@@ -82,6 +82,19 @@ def exercise(page, url):
     # Navigate via the regular sidebar.
     nav('overview')
     expect(page.locator('.exam-agenda b')).to_have_count(3)
+    out=os.getenv('SCREENSHOTS')
+    if out:
+        page.wait_for_selector('#toast.show',state='detached')
+        page.screenshot(path=Path(out)/'daily-overview.png',full_page=True)
+    page.click('.overview-slip [data-wall=mark]')
+    expect(page.locator('.overview-slip .marked')).to_have_count(1)
+    page.click('.overview-slip [data-space=wall]')
+    save('.day-slip [data-wall=retry]')
+    if out:
+        page.wait_for_selector('#toast.show',state='detached')
+        page.screenshot(path=Path(out)/'daily-wall.png')
+    nav('overview')
+    expect(page.locator('.overview-slip .reopened')).to_have_count(1)
     ref=page.locator('[data-space=focus]').get_attribute('data-ref')
     page.click('[data-space=focus]')
     expect(page.locator('.focus-paper')).to_contain_text('Problem 3-3')
@@ -97,6 +110,10 @@ def exercise(page, url):
     page.click('#timer-stop')
     expect(page.locator('.focus-paper')).to_have_count(0)
     assert page.evaluate('state.sessions.filter(s=>s.exam_task_id).length')==1
+    page.click('.overview-slip [data-wall=remove]')
+    expect(page.locator('.overview-slip li')).to_have_count(0)
+    nav('exams')
+    expect(page.locator('#page-exams .day-slip li')).to_have_count(0)
     nav('done')
     expect(page.locator('.paper-count p')).to_contain_text('8 / 24')
     if out:

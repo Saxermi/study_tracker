@@ -158,7 +158,7 @@ window.ExamSpace=(()=>{
       }).join('')||tr('Noch keine Tageszettel diese Woche.','No notes this week yet.');
       case 'done':return stacks(done.length,open.length)+achievements()+lane(tr('Erledigt / geübt','Done / practiced'),done);
       case 'insights':return hours()+achievements();
-      default:return `${focusNote()}<div class="space-columns summary">${note}${achievements()}</div>`;
+      default:return `${focusNote()}<div class="space-columns summary">${StudyWall.overview(StudyDeadlines.visibleExams(state.exams,today,false))}${achievements()}</div>`;
     }
   }
   function render(){
