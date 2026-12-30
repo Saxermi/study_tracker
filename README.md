@@ -2,9 +2,9 @@
 
 **A local-first workspace for the semester and exam season.**
 
-StudyTracker is a free, local-first study planner and time tracker for Ubuntu/Linux. Organize courses, break assignments into independently trackable exercises, plan your day and week, record real focus time and reflect on what you learned — all in one browser-based workspace.
+StudyTracker is a free, local-first study planner and time tracker that runs in a browser with a local Python server. Organize courses, break assignments into independently trackable exercises, plan your day and week, record real focus time and reflect on what you learned — all in one browser-based workspace.
 
-No subscription, database server or Python packages required. Your study records stay in local JSON files, optionally in your private Polybox or Nextcloud folder.
+No subscription or database server required. The application uses the Python standard library; Windows (and systems without IANA time-zone data) need the `tzdata` package for timezone-aware lecture scheduling. Your study records stay in local JSON files, optionally in your private Polybox or Nextcloud folder.
 
 [Deutsch](README.de.md) · [Quick start](#quick-start) · [Try the demo](#try-the-demo-without-touching-your-data) · [Exam mode](#exam-mode) · [Study workflows](#1-organize-assignments-and-courses) · [Data & privacy](#data-and-privacy) · [Documentation](#documentation)
 
@@ -24,14 +24,38 @@ No account on an external service is needed. English/German, light/dark themes, 
 
 ## Quick start
 
-**Requirements:** Ubuntu or another Linux distribution, Python 3.10+, Git (to clone the repository) and a modern browser.
+**Requirements:** Python 3.10+, Git (or the repository ZIP) and a modern browser. No Docker, Node.js, or database server is required to run StudyTracker.
+
+| Platform | Status and start command |
+| --- | --- |
+| Ubuntu / other Linux | Primary development and automated test platform; `./start.sh` or `python3 server.py`. |
+| macOS | Expected to work with Python 3.10+ and a modern browser; use `python3 server.py`. Not separately tested on macOS. |
+| Windows | Expected to work with Python 3.10+, IANA time-zone data (`tzdata`) and a modern browser; use `py -3 server.py` from PowerShell. Not separately tested on Windows. |
+
+The backend uses standard-library HTTP, JSON and filesystem APIs rather than Linux-specific services. The current CI and browser regression tests run on Linux; the macOS and Windows instructions are based on source inspection, not verified native-platform test runs.
+
+**Linux / macOS (Terminal):**
 
 ```bash
 git clone https://github.com/Saxermi/study_tracker.git
 cd study_tracker
-chmod +x start.sh
-./start.sh
+python3 --version
+python3 server.py
 ```
+
+On Linux or macOS, `chmod +x start.sh && ./start.sh` is the equivalent convenience script. If Git is unavailable, download and extract the repository ZIP and open a terminal in the extracted folder.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/Saxermi/study_tracker.git
+cd study_tracker
+py -3 --version
+py -3 -m pip install tzdata
+py -3 server.py
+```
+
+Use `python` in place of `py -3` if your Python 3 installation is accessible through that command instead. Keep the package installation and server launch on the same interpreter. Windows commonly lacks the IANA timezone database used by Python's [zoneinfo](https://docs.python.org/3/library/zoneinfo.html#data-sources); the first-party `tzdata` package supplies it for recurring lectures and timezone-aware scheduling. On other platforms, install it with `python3 -m pip install tzdata` only if your interpreter lacks the system data (use a virtual environment if your Python installation requires one).
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765) if the browser does not open automatically. Create your first local administrator account with a password of at least 10 characters. Switch the UI language using the language button in the top bar (EN switches to English; DE switches to German).
 
@@ -43,7 +67,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765) if the browser does not open
 4. Click **Start** on a task, study, and use the timer's break and pause controls as needed.
 5. Save the session or finish the task and save. Optionally rate your exercise and inspect your progress in **Insights**.
 
-Optional launch settings:
+Optional launch settings (Linux/macOS):
 
 ```bash
 ./start.sh --port 8766
@@ -53,6 +77,20 @@ Optional launch settings:
 STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
 ```
 
+Windows PowerShell equivalents (replace the example path with your own private folder):
+
+```powershell
+py -3 server.py --port 8766
+py -3 server.py --no-browser
+
+$env:STUDYTRACKER_DATA_DIR = "$HOME\Nextcloud\private-study-data"
+py -3 server.py
+# After stopping the server, reset this terminal's override if desired:
+Remove-Item Env:STUDYTRACKER_DATA_DIR
+```
+
+The server listens only on localhost; leave the terminal open while using it, and stop it with Ctrl+C before updating or switching computers.
+
 ## Try the demo without touching your data
 
 **[Download the ready-to-import demo JSON](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json)** (or open the [file in GitHub](examples/studytracker-demo.json)).
@@ -61,7 +99,7 @@ The fictional profile includes three courses, 21 tasks (including exam-only prac
 
 > **Important:** restoring a JSON backup replaces the signed-in profile, not just its tasks. Run the example in a separate instance, or a separate test account. Never restore it over study data you want to keep.
 
-From the cloned repository, create a fresh temporary directory for the demo:
+From the cloned repository, create a fresh temporary directory for the demo (Linux/macOS):
 
 ```bash
 DEMO_DIR="$(mktemp -d)"
@@ -69,6 +107,17 @@ STUDYTRACKER_DATA_DIR="$DEMO_DIR/data" \
 STUDYTRACKER_BACKUP_DIR="$DEMO_DIR/backups" \
 ./start.sh --no-browser --port 8766
 ```
+
+On Windows, open a separate PowerShell window in the checkout and run:
+
+```powershell
+$demoDir = Join-Path ([System.IO.Path]::GetTempPath()) ("studytracker-demo-" + [guid]::NewGuid())
+$env:STUDYTRACKER_DATA_DIR = Join-Path $demoDir "data"
+$env:STUDYTRACKER_BACKUP_DIR = Join-Path $demoDir "backups"
+py -3 server.py --no-browser --port 8766
+```
+
+Close that PowerShell window after stopping the demo server so these temporary environment variables do not affect your normal profile.
 
 1. Open [http://127.0.0.1:8766](http://127.0.0.1:8766). Create a **new local demo account** (choose your own password).
 2. Open **Settings → Import → Restore backup** and select `examples/studytracker-demo.json` or the downloaded file. Confirm replacement of this empty demo profile.
@@ -82,11 +131,11 @@ The download is a dated snapshot; its prefilled Today note is dated 28 December 
 python3 scripts/make_demo.py --output fresh-demo.json
 ```
 
-The generator creates a new, validated backup without reading your personal profile. It refuses to overwrite an existing file. Import the fresh file the same way. See the [exam walkthrough](docs/EXAM_PREP.md) for an additional task-import example.
+On Windows use `py -3 scripts/make_demo.py --output fresh-demo.json`. The generator creates a new, validated backup without reading your personal profile. It refuses to overwrite an existing file. Import the fresh file the same way. See the [exam walkthrough](docs/EXAM_PREP.md) for an additional task-import example.
 
 ## Exam mode
 
-[Overview and Accomplishments](docs/EXAM_PREP.md#focus-and-progress) show the current focus task, upcoming plan dates and progress stacks. The planner counts study blocks by subject for the phase or month.
+[Overview and Accomplishments](docs/EXAM_PREP.md#focus-and-progress) show the same daily study note as Exam prep, an active focus note you can click to return to Focus Mode, upcoming plan dates and progress stacks. The planner counts study blocks by subject for the phase or month. Keyboard focus stays on the corresponding daily-note controls when exercises are marked, reopened, rearranged or removed.
 
 **Exam mode → Exam prep → Exam planner** opens a [monthly exam calendar](docs/EXAM_PREP.md#exam-planner) with one-click study blocks, free days, milestones, live deadlines and optional personal-calendar JSON import. Print the phase as [A4 landscape PDF](docs/screenshots/phase/phase.pdf). Semester planning stays separate.
 
@@ -101,12 +150,16 @@ The **Exam mode** switch in the top bar changes Overview, Today, Week, Kanban, A
 1. Add an exam under **Exam prep**, choose **Type: Exam**, select a subject and set the date. Exams move into Archive after their deadline and can be brought back by editing their date. For deliverables choose **Project / deliverable** instead (see below).
 2. Select open coursework, or use **Solved → Practice again** to revisit completed exercises. Use **Import or practice again** to import new exam-only tasks or repeat everything or a source sheet. These actions do not undo semester completion.
 3. Open **Study wall**. Papers are grouped by subject and source week. Select any mix of exercises across all subjects without committing each click. Choose a date and save the selection to produce a daily note.
-4. Mark practice with a green highlight. Reopen a task to clear the mark, preserving attempts. In the exercise list, **Log attempt** accepts optional self/GPT assessments; **Errors & help** helps identify weaknesses.
+4. Mark practice with a green highlight. Reopen a task to clear the mark, preserving attempts. Click a completed number or title to inspect saved ratings without reopening it. In the exercise list, **Log attempt** accepts optional self/GPT assessments; **Errors & help** helps identify weaknesses. **Surprise me** excludes exercises with unfinished prerequisites.
 5. Use the separate **Progress** view and Accomplishments to track main exercise counts. In **Insights**, view focus time per subject and optionally include the other workspace.
 
 ![Exam Kanban shows open exercises, today's note and practised exercises](docs/screenshots/folio/25-exam-kanban.png)
 
 Exam time and semester time are accounted for separately. A timer retains the mode in which it was started. Starting focus from an exam card keeps the exam and exercise assignment with the session, including repeat attempts. Free exam study is still possible. Marking practice is independent of the original semester task; recording time is not a practice assessment. Use **My time** to set an optional daily capacity and weekly subject budgets. No automatic backward scheduling is imposed.
+
+**Focus sessions in exam and project mode.** Leave a resume note from a running or paused timer and save it without completing the task. It is stored against the linked exercise or project to-do and reappears on the next focus session. **Save session only** keeps the task open; **Complete task + save session** logs the time and completes the linked task in one action. An exercise then opens its blank assessment after a visible marker swipe (optional sound; reduced-motion settings are respected). Project to-dos are completed without an exercise rating.
+
+[Saved resume note](docs/screenshots/focus/resume.png) · [Focus panel](docs/screenshots/focus/focus-ready.png) · [Attempt history](docs/screenshots/focus/attempt-history.png)
 
 **Practice comparisons.** Choose a previous rating in the exercise list and optionally inspect it separately. Rate the new attempt from scratch. After saving, compare both ratings and see the changes under **Study wall → Progress**. [How matching and prerequisites work](docs/EXAM_PREP.md#compare-practice-attempts)
 
@@ -223,7 +276,7 @@ Start a timer from a task or from Overview. Choose a subject, optionally a task,
 
 **Focus Mode** opens a task-focused overlay when a timer starts by default; this can be disabled in Settings. It shows your current task and next action and gives access to pause, resume and break controls. Closing the overlay does not stop the timer.
 
-When interrupted, leave a **resume note**, for example “restart from equation 4”. The note stays attached to the task for the next session.
+When interrupted, leave a **resume note**, for example “restart from equation 4”. The note stays attached to the task for the next session. In exam and project focus, **Save note** persists it against the exact linked exercise or to-do even while paused; saving time without completing keeps that note available when you return.
 
 At the end of a session, choose:
 
@@ -302,7 +355,7 @@ All fields can be left empty. Zero help means **no help**, while an empty value 
 3. Paste the returned JSON into the separate GPT section, inspect the preview and save it. The saved-state display distinguishes persisted feedback from unsaved suggestions.
 4. Optionally copy individual GPT fields into your own rating with **Use GPT**. Your personal assessment is never automatically overwritten.
 
-The prompt asks for evidence across all observable exercise parts, averages observed per-part help and distinguishes guided reasoning (3/5) from a near-complete supplied solution (5/5). Unsupported observations should remain empty, not be invented. GPT feedback is a suggestion, not a verified grade.
+The prompt asks for evidence across all observable exercise parts, averages observed per-part help and distinguishes guided reasoning (3/5) from a near-complete supplied solution (5/5). Checking a completed independent solution does not count as help or an intervention; hints or corrections that contribute before completion do. An officially accepted, technically correct solution remains correct even if inefficient; optional optimisations are separate. Unsupported observations should remain empty, not be invented. GPT feedback is a suggestion, not a verified grade.
 
 For the exact JSON fields and constraints, see [Exercise reviews](docs/EXERCISE_REVIEW.md) and [the assessment prompt](prompts/exercise-review.md).
 
@@ -394,14 +447,15 @@ Back up your profile and accounts before updating. From an existing checkout on 
 
 ```bash
 git pull --ff-only
-./start.sh
+python3 server.py
 ```
 
-Stop any existing instance before restarting; refresh the browser with Ctrl+Shift+R if old controls remain. Do not delete or overwrite your private data directory.
+On Windows run `git pull --ff-only` followed by `py -3 server.py` in PowerShell. If updating from a downloaded ZIP, replace only program files and keep your existing data directory and backups. Stop any existing instance before restarting; refresh the browser with Ctrl+Shift+R if old controls remain. Do not delete or overwrite your private data directory.
 
 | Problem | What to check |
 | --- | --- |
-| Server does not start | Python 3.10+, permissions and port 8765; try `./start.sh --port 8766`. |
+| Server does not start | Check Python 3.10+, writable data/backup directories and port 8765; try `python3 server.py --port 8766` or `py -3 server.py --port 8766` on Windows. |
+| Unknown time zone when scheduling a lecture | Check IANA timezone data: install `tzdata` into the same Python interpreter, especially on Windows. |
 | Import rejected | Validate JSON, remove Markdown fences, use real subject/parent IDs and read the error. |
 | GPT feedback missing | Paste actual JSON, save the GPT assessment and reopen it to confirm persistence. |
 | Today priorities missing | Pin unfinished tasks first; daily priorities reset by date, while unfinished Today pins carry over. |
@@ -409,7 +463,7 @@ Stop any existing instance before restarting; refresh the browser with Ctrl+Shif
 
 ## Development and tests
 
-No package installation is required to run the app. Node.js is needed only for JavaScript tests. For the optional browser regression suite, install Python Playwright and Chromium, then run `python3 tests/browser_exams.py` using an isolated temporary profile.
+The app itself uses the Python standard library; install `tzdata` on systems without IANA timezone data as described in Quick start. Node.js is needed only for JavaScript tests. For the optional browser regression suite, install Python Playwright and Chromium, then run `python3 tests/browser_exams.py` using an isolated temporary profile.
 
 ```bash
 python3 -m unittest discover -s tests -v

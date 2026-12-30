@@ -1,6 +1,6 @@
 # StudyTracker
 
-**Kostenloser, lokal laufender Lerntracker für Ubuntu/Linux** mit Kanban, eigenständigen Unteraufgaben, Zeitmessung, Pausenprotokoll und Soll-Ist-Analysen. Die Daten können in deinem privaten Polybox-/Nextcloud-Synchronisationsordner liegen. Kein Abonnement, kein Datenbankserver, keine zusätzlichen Python-Pakete.
+**Kostenloser, lokal laufender Lerntracker im Browser** mit Kanban, eigenständigen Unteraufgaben, Zeitmessung, Pausenprotokoll und Soll-Ist-Analysen. Die Daten können in deinem privaten Polybox-/Nextcloud-Synchronisationsordner liegen. Kein Abonnement, kein Datenbankserver. Python-Standardbibliothek; unter Windows wird für die Zeitzonenfunktionen das Paket `tzdata` benötigt.
 
 **Sprachen:** [Deutsch](README.de.md) · [English](README.md)  
 **Agent-Anleitungen:** [Deutsch](AGENTS.de.md) · [English](AGENTS.md)  
@@ -32,6 +32,8 @@ Unter **Prüfungen → + Prüfung oder Abgabe** wählst du **Art → Projekt / A
 Die Lernwand startet mit **Nummern** und bündelt mehrere Wochen auf einem Fachzettel. Tippe auf eine Nummer für die Details, auf das Kästchen zum Abhaken oder Wiederöffnen und auf **+** für den Tageszettel. **#** kennzeichnet die Position im Block. Hochgestellte Ziffern unterscheiden gleiche Nummern. [Mit Titeln](docs/screenshots/folio/36-wall-titles.png) zeigt die ausführliche Ansicht. Der Browser merkt sich die Wahl pro Konto.
 
 ![Aktuelle Lernwand mit Beispieldaten](docs/screenshots/folio/35-wall-numbers.png)
+
+**Tageszettel und Fokus:** Übersicht und Prüfungen zeigen denselben Tageszettel. Die laufende Fokusaufgabe ist anklickbar; darunter stehen die nächsten Termine aus dem Prüfungsplan. Die Tastaturposition bleibt beim Abhaken, Wiederöffnen und Umordnen erhalten. Im Prüfungs- und Projektmodus speichert **Wo weitermachen?** eine Fortsetzungsnotiz auch bei pausiertem Timer. **Nur Session speichern** lässt die Aufgabe offen; **Aufgabe fertig + speichern** bucht Zeit und erledigt die Aufgabe gemeinsam. Bei Übungen folgt eine sichtbare Leuchtstift-Animation und die eigene Bewertung (optional; Ton standardmässig aus). Abgeschlossene Aufgaben lassen sich über ihre Nummer oder ihren Titel zur Ansicht der Versuche öffnen, ohne sie wieder zu öffnen. [Fortsetzungsnotiz](docs/screenshots/focus/resume.png) · [Fokus](docs/screenshots/focus/focus-ready.png) · [Versuche](docs/screenshots/focus/attempt-history.png).
 
 [Demo-Backup herunterladen](https://raw.githubusercontent.com/Saxermi/study_tracker/main/examples/studytracker-demo.json) · [Sichere Installation und Demo-Anleitung (EN)](README.md#try-the-demo-without-touching-your-data) · [Ausführlicher Prüfungsleitfaden (EN)](docs/EXAM_PREP.md)
 
@@ -85,22 +87,49 @@ Neue Timer-Sessions speichern `focus_intervals` (ISO-8601-Zeitpaare in UTC), dam
 
 [Alle Funktionen im aktuellen englischen Folio-Design](docs/SCREENSHOTS.md), einschliesslich Prüfungsvorbereitung, Lernwand, Modern und Legacy im Vergleich. Die Bildschirmfotos zeigen die reale Anwendung mit synthetischen Beispieldaten.
 
-## Installation unter Ubuntu
+## Installation unter Linux, macOS und Windows
 
-Voraussetzung: Python **3.10+** und ein moderner Browser. Es wird **kein** `pip install` benötigt.
+Voraussetzung: Python **3.10+**, Git (oder das Repository-ZIP) und ein moderner Browser. Docker, Node.js und ein Datenbankserver sind für den Betrieb nicht nötig.
+
+| Betriebssystem | Kompatibilität und Start |
+|---|---|
+| Ubuntu / Linux | Hauptentwicklungsplattform und automatisiert getestet: `./start.sh` bzw. `python3 server.py`. |
+| macOS | Mit aktuellem Python voraussichtlich lauffähig: `python3 server.py`. Kein separater nativer macOS-Test. |
+| Windows | Mit aktuellem Python und `tzdata` voraussichtlich lauffähig: `py -3 server.py` in PowerShell. Kein separater nativer Windows-Test. |
+
+Der Server verwendet plattformübergreifende Funktionen der Python-Standardbibliothek. Die CI- und Browser-Regressionstests laufen auf Linux; die macOS- und Windows-Anleitungen beruhen auf der Prüfung des Quellcodes, nicht auf nativen Testläufen.
+
+**Linux / macOS (Terminal):**
 
 ```bash
-cd ~/Nextcloud/study_tracker  # oder dein Projektordner
-chmod +x start.sh
-./start.sh
+git clone https://github.com/Saxermi/study_tracker.git
+cd study_tracker
+python3 --version
+python3 server.py
 ```
 
-Die App erreichst du unter **http://127.0.0.1:8765**. Beim ersten Start richtest du ein Administratorkonto mit mindestens zehn Zeichen Passwort ein. Danach kannst du Fächer, Semester, Aufgaben und Unteraufgaben erstellen.
+Alternativ funktioniert in Linux/macOS auch `chmod +x start.sh && ./start.sh`. Ohne Git kannst du das Repository-ZIP entpacken und ein Terminal im entpackten Ordner öffnen.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/Saxermi/study_tracker.git
+cd study_tracker
+py -3 --version
+py -3 -m pip install tzdata
+py -3 server.py
+```
+
+Falls `py` nicht verfügbar ist, verwende `python` für Python 3, sowohl bei der Installation als auch beim Start. Windows stellt die von [zoneinfo](https://docs.python.org/3/library/zoneinfo.html#data-sources) verwendete IANA-Zeitzonendatenbank meist nicht bereit; `tzdata` liefert diese für wiederkehrende Vorlesungen. Auf Linux/macOS ist normalerweise kein zusätzliches Paket nötig.
+
+Die App erreichst du unter **http://127.0.0.1:8765**. Beim ersten Start richtest du ein Administratorkonto mit mindestens zehn Zeichen Passwort ein. Danach kannst du Fächer, Semester, Aufgaben und Unteraufgaben erstellen. Das Terminal bleibt während der Nutzung offen. Beenden mit Ctrl+C.
 
 ```bash
-./start.sh --port 8766       # anderer Port
-./start.sh --no-browser      # Browser nicht automatisch öffnen
+python3 server.py --port 8766       # anderer Port
+python3 server.py --no-browser      # Browser nicht automatisch öffnen
 ```
+
+Unter Windows entsprechend `py -3 server.py --port 8766` oder `py -3 server.py --no-browser`. Updates aus einem Git-Checkout erfolgen mit `git pull --ff-only` und anschliessendem Neustart. Sichere vorher deine privaten Daten; beim ZIP-Update nur Programmdateien ersetzen.
 
 **Update von StudyTracker 2.x:** Sichere zuerst den gesamten Ordner `data/`. Ersetze nur die Programmdateien, nicht deine bestehenden `data/accounts.json` und `data/profiles/`. Die neuen Felder sind rückwärtskompatibel; JSON-Backups verwenden weiterhin `version: 2`.
 
@@ -148,6 +177,15 @@ Datenspeicher separat setzen:
 
 ```bash
 STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
+```
+
+Windows PowerShell (Beispielpfad anpassen):
+
+```powershell
+$env:STUDYTRACKER_DATA_DIR = "$HOME\Nextcloud\private-study-data"
+py -3 server.py
+# Nach dem Beenden zurücksetzen, falls gewünscht:
+Remove-Item Env:STUDYTRACKER_DATA_DIR
 ```
 
 Zusätzliche tägliche Sicherungen liegen standardmäßig unter `~/.local/share/studytracker/backups/` (maximal 30 pro Benutzer). Bei Bedarf lässt sich das mit `STUDYTRACKER_BACKUP_DIR` ändern. Die Profil-JSON-Dateien sind **nicht verschlüsselt**; nur die Passwörter werden als gesalzene PBKDF2-Hashes gespeichert.
@@ -247,4 +285,4 @@ Gib im Chat einen **kopierbaren JSON-Codeblock** (```json ... ```) ohne weiteren
 - Die drei Tagesprioritäten bieten nur offene Aufgaben an, die bereits **Für heute** ausgewählt sind, inklusive Unteraufgaben und aus vorherigen Tagen übernommener Heute-Aufgaben.
 - **Erfolge** zeigt einen spielerischen Vergleich der erfassten Fokuszeit mit der ca. 9 Stunden und 18 Minuten langen Herr-der-Ringe-Kinotrilogie; Pausen zählen nicht dazu.
 - Unter **Einstellungen → Passwortschutz** kann das eigene Konto nach Eingabe des aktuellen Passworts passwortlos gestellt werden. Ein neues Passwort (10–150 Zeichen) aktiviert den Schutz wieder und meldet andere Sitzungen ab. Bestehende Konten bleiben standardmäßig geschützt. Achtung: Ohne Passwort kann jeder, der die lokale App erreicht, auf das Profil zugreifen.
-- Der GPT-Bewertungsprompt berücksichtigt **alle belegten Teile A–D**, mittelt die Hilfebewertungen und unterscheidet Hilfegrad 3 und 5 anhand konkreter Beispiele. Das JSON-Schema bleibt unverändert; `help_total` umfasst alle belegten Quellen, `help_chatgpt` ausschließlich ChatGPT.
+- Der GPT-Bewertungsprompt berücksichtigt **alle belegten Teile A–D**, mittelt die Hilfebewertungen und unterscheidet Hilfegrad 3 und 5 anhand konkreter Beispiele. Eine reine Überprüfung nach eigenständiger Lösung zählt nicht als Hilfe oder Intervention; inhaltliche Hinweise während der Lösung zählen. Eine korrekte, offiziell akzeptierte Lösung gilt auch dann als bestanden, wenn sie nicht optimal ist. Optimierungsvorschläge bleiben getrennt. Das JSON-Schema bleibt unverändert; `help_total` umfasst alle belegten Hilfsquellen, `help_chatgpt` ausschliesslich ChatGPT.
