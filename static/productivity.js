@@ -139,7 +139,7 @@
     $p('#productivity-review-close').addEventListener('click', ()=>$p('#productivity-review-dialog').close());
     $p('#productivity-review-form').addEventListener('submit', saveWeeklyReview);
     $p('#productivity-focus-exit').addEventListener('click', closeFocus);
-    $p('#productivity-resume-save').addEventListener('click', saveResume);
+    $p('#productivity-resume-save').addEventListener('click',()=>saveResume());
     $p('#productivity-resume-note').addEventListener('input',e=>{draftNote=e.target.value;});
     $p('#productivity-focus-actions').addEventListener('click',async e=>{
       const button=e.target.closest('[data-productivity-timer-action]');
@@ -293,7 +293,7 @@
     }catch{} // Sound is optional even in browsers without Web Audio.
   }
   async function finishExamFocus(timer){
-    if(!openExamTask(timer))return;
+    if(!openExamTask(timer)||!(await saveResume(true)))return;
     const sound=markerAudio();
     const result=await mutate('/api/timer/stop','POST',{complete_task:true});
     const animate=result&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -331,6 +331,14 @@
     else {pendingFinishedReviewId=null;showNextSuggestion(finishedId)}
     return true;
   }
+  function resumeTarget(a){
+    if(!a)return null;
+    if(!a.exam_time)return state.tasks.find(t=>t.id===a.task_id);
+    const exam=state.exams.find(e=>e.id===a.exam_id);
+    const id=a.exam_task_id;
+    if(!exam||!id)return null;
+    return {id,exam_id:exam.id,resume_note:exam.resume_notes?.[id]||''};
+  }
   function renderFocus(){
     const overlay=$p('#productivity-focus-overlay');
     if(!overlay||overlay.hidden)return;
@@ -338,12 +346,14 @@
     if(!a){if(!focusBusy)closeFocus();return}
     $p('#marker-sound').hidden=!openExamTask(a)||matchMedia('(prefers-reduced-motion: reduce)').matches;
     $p('#marker-sound span').textContent=StudyI18n.language==='de'?'Stiftgeräusch':'Marker sound';
-    const task=a.task_id?state.tasks.find(t=>t.id===a.task_id):null;
-    if(draftTask!==a.task_id){draftTask=a.task_id;draftNote=task?.resume_note||''}
+    const task=resumeTarget(a);
+    const key=JSON.stringify([task?.exam_id,task?.id,a.first_started_at]);
+    if(draftTask!==key){draftTask=key;draftNote=task?.resume_note||''}
     $p('#productivity-focus-title').textContent=task?.title||a.title||'Freie Lerneinheit';
     $p('#productivity-focus-next').textContent=task?.next_action?'Nächster Schritt: '+task.next_action:'';
-    $p('#productivity-resume-note').value=draftNote;
-    $p('#productivity-resume-note').disabled=!task;
+    const field=$p('#productivity-resume-note');
+    if(field.value!==draftNote)field.value=draftNote;
+    field.disabled=!task;
     $p('#productivity-resume-save').disabled=!task;
     const actions = a.mode==='focus'?[['pause','Unterbrechen'],['break-start','Pause'],['stop','Nur Session speichern'],['finish','Aufgabe fertig + speichern'],['discard','Timer verwerfen']]:
       a.mode==='break'?[['break-end','Pause beenden'],['stop','Nur Session speichern'],['finish','Aufgabe fertig + speichern'],['discard','Timer verwerfen']]:
@@ -400,11 +410,11 @@
     if(typeof syncClock==='function')syncClock();
   }
   async function saveResume(silent=false){
-    const taskId=state?.active_timer?.task_id;
-    if(!taskId)return true;
-    const existing=state.tasks.find(t=>t.id===taskId);
-    if(!existing||existing.resume_note===draftNote)return true;
-    const r=await mutate('/api/tasks/'+taskId,'PATCH',{resume_note:draftNote});
+    const target=resumeTarget(state?.active_timer);
+    if(!target||target.resume_note===draftNote)return true;
+    const r=target.exam_id
+      ?await mutate('/api/exams','POST',{action:'resume-note',exam_id:target.exam_id,task_id:target.id,resume_note:draftNote})
+      :await mutate('/api/tasks/'+target.id,'PATCH',{resume_note:draftNote});
     if(r&&!silent)toast('Wiederaufnahme-Notiz gespeichert.');
     return !!r;
   }

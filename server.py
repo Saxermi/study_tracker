@@ -1413,6 +1413,11 @@ def restore_exams(s, rows):
         seen.add(eid)
         selected = set()
         exam.update(id=eid, items=[])
+        notes = raw.get("resume_notes", {})
+        if not isinstance(notes, dict) or not notes.keys() <= valid_ids:
+            err("Ungültige Wiederaufnahme-Notizen.")
+        if notes:
+            exam["resume_notes"] = {key: txt(value, "Wiederaufnahme", 400) for key, value in notes.items()}
         for item in items:
             if not isinstance(item, dict) or not isinstance(item.get("selected"), bool) or not isinstance(item.get("done"), bool):
                 err("Ungültige Auswahl.")
@@ -1455,6 +1460,17 @@ def change_exam(s, body):
     if action == "edit":
         exam.update(exam_fields(s, {**exam, "title": body.get("title"), "deadline": body.get("deadline"),
                                     "kind": body.get("kind", exam.get("kind", "exam"))}))
+        return {}
+    if action == "resume-note":
+        timer = s.get("active_timer") or {}
+        tid = timer.get("exam_task_id")
+        if not tid or timer.get("exam_id") != exam["id"] or body.get("task_id") != tid:
+            err("Timer hat sich geändert.", 409)
+        note = txt(body.get("resume_note"), "Wiederaufnahme", 400)
+        if note:
+            exam.setdefault("resume_notes", {})[tid] = note
+        else:
+            exam.get("resume_notes", {}).pop(tid, None)
         return {}
     if action in ("archive-project", "restore-project"):
         if not is_project(exam):
@@ -1874,6 +1890,7 @@ def mutate(user_id, method, path, body):
                     child["parent_id"] = None
             s["tasks"] = [t for t in s["tasks"] if t["id"] != row["id"]]
             for exam in s["exams"]:
+                exam.get("resume_notes", {}).pop(row["id"], None)
                 exam["items"] = [i for i in exam["items"] if i["task_id"] != row["id"]]
                 if "wall" in exam:
                     exam["wall"]["groups"].pop(row["id"], None)

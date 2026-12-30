@@ -115,6 +115,26 @@ def exercise(page, url):
     expect(page.locator('#productivity-focus-title')).to_contain_text('Problem 3-3')
     finish=page.locator('[data-productivity-timer-action=finish]')
     expect(finish).to_be_enabled(timeout=1000)
+    note=page.locator('#productivity-resume-note')
+    expect(note).to_be_editable(timeout=1200)
+    note.press_sequentially('Continue at part B')
+    def save_note():
+        with page.expect_response(lambda r:r.url.endswith('/api/exams')) as response:
+            page.click('#productivity-resume-save')
+        assert response.value.ok
+    save_note()
+    note.press('End')
+    note.press_sequentially(' - check indices')
+    page.click('[data-productivity-timer-action=pause]')
+    expect(note).to_have_value('Continue at part B - check indices')
+    save_note()
+    if os.getenv('SCREENSHOTS'):
+        page.wait_for_selector('#toast.show',state='detached')
+        page.screenshot(path=Path(os.environ['SCREENSHOTS'])/'resume.png')
+    page.reload()
+    page.click('.focus-paper')
+    expect(note).to_have_value('Continue at part B - check indices')
+    page.click('[data-productivity-timer-action=resume]')
     page.click('#productivity-focus-exit')
     page.wait_for_timeout(1200)
     expect(page.locator('#paper-clock')).not_to_have_text('00:00:00')
@@ -125,14 +145,18 @@ def exercise(page, url):
     page.click('.focus-paper')
     expect(finish).to_be_visible()
     assert page.evaluate('state.sessions.length')==0
+    note.press('End')
+    note.press_sequentially(' first')
     page.click('[data-productivity-timer-action=stop]')
     expect(page.locator('.focus-paper')).to_have_count(0)
     assert page.evaluate('state.sessions.filter(s=>s.exam_task_id).length')==1
+    page.reload()
     expect(page.locator('.overview-slip [data-wall=mark]')).to_have_count(1)
     page.click('[data-space=focus]')
     page.wait_for_timeout(1200)
     if out:
         page.wait_for_selector('#toast.show',state='detached')
+    expect(note).to_have_value('Continue at part B - check indices first')
     expect(page.locator('#marker-sound input')).not_to_be_checked()
     page.check('#marker-sound input')
     if out:
