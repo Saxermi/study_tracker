@@ -640,10 +640,11 @@ async function saveExerciseReview(){
  buttons.forEach(el=>{el.disabled=true});
  const taskId=editId;
  try{
-  const examId=$('#review-form')?.dataset?.examId;
+  const form=$('#review-form'),examId=form?.dataset?.examId;
+  const focus=JSON.parse(form?.dataset?.focus||'null');
   const result=examId
-    ? await mutate('/api/exams','POST',{action:'attempt',exam_id:examId,task_id:taskId,
-        compare:JSON.parse($('#review-form').dataset.compare||'null'),self:reviewDraft,gpt:g.data})
+    ? await mutate('/api/exams','POST',{action:focus?'rate-focus':'attempt',exam_id:examId,task_id:taskId,...focus,
+        compare:JSON.parse(form.querySelector('.baseline-choice select')?.value||form.dataset.compare||'null'),self:reviewDraft,gpt:g.data})
     : await mutate('/api/tasks/'+taskId+'/review','PATCH',{self:reviewDraft,gpt:g.data});
   if(!result)return false;
   const saved=examId ? result.attempt?.gpt : result.state?.tasks?.find(t=>t.id===taskId)?.exercise_review_gpt??null;

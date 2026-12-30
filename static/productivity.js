@@ -2,6 +2,7 @@
    Local-first, no telemetry, and independent from legacy planned_for pins. */
 'use strict';
 (function () {
+  let focusBusy=false;
   const $p = selector => document.querySelector(selector);
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const localDay = value => {
@@ -141,13 +142,19 @@
     $p('#productivity-resume-note').addEventListener('input',e=>{draftNote=e.target.value;});
     $p('#productivity-focus-actions').addEventListener('click',async e=>{
       const button=e.target.closest('[data-productivity-timer-action]');
-      if(!button)return;
+      if(!button||focusBusy)return;
       const action=button.dataset.productivityTimerAction;
-      if(action==='finish'){
-        await finishFocusedTask();
-      }else{
-        if(action==='stop' && !(await saveResume(true)))return;
-        await timerAction(action);
+      focusBusy=true;
+      try{
+        if(action==='finish'){
+          if(state.active_timer?.exam_time)await finishExamFocus(state.active_timer);
+          else await finishFocusedTask();
+        }else{
+          if(action==='stop' && !(await saveResume(true)))return;
+          await timerAction(action);
+        }
+      }finally{
+        focusBusy=false;
       }
       renderFocus();
       if(state?.active_timer)$p('#productivity-focus-actions button')?.focus();
@@ -248,6 +255,29 @@
     const result=await mutate('/api/productivity/weekly-review','PATCH',body);
     if(result){$p('#productivity-review-dialog').close();toast('Wochenreview gespeichert.');}
   }
+  function openExamTask(timer){
+    if(!timer.exam_time||!timer.exam_task_id)return false;
+    const exam=state.exams.find(e=>e.id===timer.exam_id);
+    if(!exam||exam.project_archived)return false;
+    const members=exam.wall_rows.find(row=>row.id===timer.exam_task_id)?.members||[timer.exam_task_id];
+    return exam.items.some(i=>members.includes(i.task_id)&&i.selected&&
+      !(exam.kind==='project'?i.project_completed_at:i.done));
+  }
+  async function finishExamFocus(timer){
+    if(!openExamTask(timer))return;
+    const result=await mutate('/api/timer/stop','POST',{complete_task:true});
+    if(!result)return;
+    const title=$p('#productivity-focus-title');
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      title.classList.add('focus-completed');
+      await new Promise(resolve=>setTimeout(resolve,560));
+      title.classList.remove('focus-completed');
+    }
+    closeFocus();
+    toast('Aufgabe abgeschlossen und Session gespeichert.');
+    const attempt=result.focus_attempt;
+    if(attempt)window.openExamAttempt(timer.exam_id,attempt.task_id,null,attempt);
+  }
   async function finishFocusedTask(){
     if(!state?.active_timer?.task_id){toast('Zum Abschließen muss eine Aufgabe ausgewählt sein.',true);return false}
     if(!(await saveResume(true)))return false;
@@ -265,7 +295,7 @@
     const overlay=$p('#productivity-focus-overlay');
     if(!overlay||overlay.hidden)return;
     const a=state?.active_timer;
-    if(!a){closeFocus();return}
+    if(!a){if(!focusBusy)closeFocus();return}
     const task=a.task_id?state.tasks.find(t=>t.id===a.task_id):null;
     if(draftTask!==a.task_id){draftTask=a.task_id;draftNote=task?.resume_note||''}
     $p('#productivity-focus-title').textContent=task?.title||a.title||'Freie Lerneinheit';
@@ -277,7 +307,7 @@
       a.mode==='break'?[['break-end','Pause beenden'],['stop','Nur Session speichern'],['finish','Aufgabe fertig + speichern'],['discard','Timer verwerfen']]:
       [['resume','Fortsetzen'],['stop','Nur Session speichern'],['finish','Aufgabe fertig + speichern'],['discard','Timer verwerfen']];
     $p('#productivity-focus-actions').innerHTML=actions.map(([action,label])=>
-      '<button class="btn '+(action==='finish'?'primary':'outline')+'" type="button" data-productivity-timer-action="'+action+'" '+((action==='finish'&&!task)?'disabled':'')+'>'+label+'</button>').join('');
+      '<button class="btn '+(action==='finish'?'primary':'outline')+'" type="button" data-productivity-timer-action="'+action+'" '+((action==='finish'&&!task&&!openExamTask(a))?'disabled':'')+'>'+label+'</button>').join('');
     $p('#productivity-focus-status').textContent={focus:'Fokus läuft',break:'Pause läuft',paused:'Unterbrochen'}[a.mode]||'';
     updateProductivityClock();
   }

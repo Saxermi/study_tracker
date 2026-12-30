@@ -39,14 +39,14 @@ window.ExamHistory = (() => {
     return options;
   }
 
-  function picker(t,canCompare,byTask) {
+  function picker(t,canCompare,byTask,previewEnabled=true) {
     const rows=choices(t,byTask);
     if(!rows.length)return t.possible_match?`<small>${tr('Keine frühere Bewertung','No previous rating')}</small>`:'';
     return `<div class="baseline-choice"><label>${canCompare?tr('Vergleich nach dem Speichern','Compare after saving'):tr('Frühere Bewertung','Previous rating')}
       <select><option value="">${tr('Keine Auswahl','None selected')}</option>
       ${rows.map(a=>`<option value="${h(JSON.stringify({task_id:a.task_id,exam_id:a.exam_id,index:a.index}))}">${h(label(a))}</option>`).join('')}
       </select></label>
-      <button type="button" class="btn outline" data-exam="previous" data-id="${h(t.id)}" disabled>${tr('Frühere Bewertung ansehen','View previous rating')}</button></div>`;
+      ${previewEnabled?`<button type="button" class="btn outline" data-exam="previous" data-id="${h(t.id)}" disabled>${tr('Frühere Bewertung ansehen','View previous rating')}</button>`:''}</div>`;
   }
 
   function fields(){

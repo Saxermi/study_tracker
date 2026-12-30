@@ -209,13 +209,26 @@ class ExamTest(unittest.TestCase):
             (120,'stop',{'complete_task':True})
         ]:
             with patch.object(server,'now',return_value=base+timedelta(seconds=offset)):
-                if body.get('complete_task'):
-                    with self.assertRaises(server.ClientError):
-                        self.api('/api/timer/'+path,body)
-                else:
-                    self.api('/api/timer/'+path,body)
-        with patch.object(server,'now',return_value=base+timedelta(seconds=120)):
-            entry=self.api('/api/timer/stop',{})['state']['sessions'][0]
+                result=self.api('/api/timer/'+path,body)
+        entry=result['state']['sessions'][0]
+        ref=result['focus_attempt']
+        self.assertEqual(ref['task_id'], self.tid)
+        with self.assertRaises(server.ClientError):
+            self.api('/api/timer/stop', {'complete_task':True})
+        rating=dict(action='rate-focus',exam_id=self.eid,**ref,gpt={'outcome':'correct'})
+        self.api('/api/exams', rating)
+        with self.assertRaises(server.ClientError):
+            self.api('/api/exams', dict(rating,gpt={'outcome':'partial'}))
+        self.change('retry')
+        self.change('attempt')
+        with self.assertRaises(server.ClientError):
+            self.api('/api/exams', rating)
+        state=server.load_profile(self.user)
+        self.assertEqual(len(state['sessions']),1)
+        attempts=state['exams'][0]['items'][0]['attempts']
+        self.assertEqual(len(attempts),2)
+        self.assertEqual(attempts[0]['gpt']['outcome'],'correct')
+        self.assertIsNone(attempts[1]['gpt'])
         self.assertEqual(entry['duration_seconds'],80)
         self.assertEqual(entry['break_seconds'],30)
         result=self.api('/api/sessions/'+entry['id'],{'notes':'Edited'},'PATCH')['state']
