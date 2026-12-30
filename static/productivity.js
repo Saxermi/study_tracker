@@ -71,6 +71,7 @@
     focus.innerHTML = `<div class="productivity-focus-panel" role="dialog" aria-modal="true" aria-label="Fokusmodus">
       <div class="productivity-focus-header"><span class="eyebrow">FOKUSMODUS</span>
         <button type="button" class="btn outline" id="productivity-focus-exit">Ansicht verlassen</button></div>
+      <label id="marker-sound" hidden><input type="checkbox"> <span></span></label>
       <h2 id="productivity-focus-title">Fokus</h2>
       <p id="productivity-focus-next" class="productivity-focus-next"></p>
       <div id="productivity-focus-clock" data-no-translate class="productivity-focus-clock" aria-label="Fokuszeit">00:00:00</div>
@@ -263,15 +264,54 @@
     return exam.items.some(i=>members.includes(i.task_id)&&i.selected&&
       !(exam.kind==='project'?i.project_completed_at:i.done));
   }
+  // A local, opt-in pencil sound. Start the context in the click gesture.
+  function markerAudio(){
+    if(!$p('#marker-sound input').checked||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    try{
+      const ctx=new AudioContext();
+      const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.92),ctx.sampleRate);
+      const samples=buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+      const noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      noise.buffer=buffer;
+      filter.type='bandpass';
+      filter.frequency.value=1700;
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      const close=()=>ctx.close().catch(()=>{});
+      noise.onended=close;
+      return play=>{
+        if(!play||ctx.state!=='running')return close();
+        try{
+          const t=ctx.currentTime;
+          gain.gain.setValueAtTime(0,t);
+          gain.gain.linearRampToValueAtTime(.056,t+.32);
+          gain.gain.linearRampToValueAtTime(0,t+.91);
+          filter.frequency.linearRampToValueAtTime(900,t+.87);
+          noise.start();
+        }catch{close()}
+      };
+    }catch{} // Sound is optional even in browsers without Web Audio.
+  }
   async function finishExamFocus(timer){
     if(!openExamTask(timer))return;
+    const sound=markerAudio();
     const result=await mutate('/api/timer/stop','POST',{complete_task:true});
+    const animate=result&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sound?.(animate);
     if(!result)return;
     const title=$p('#productivity-focus-title');
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(animate){
+      // renderAll runs during the stop request. focusBusy keeps the original dialog mounted.
+      const ink=document.createElement('span');
+      ink.textContent=title.textContent;
+      title.replaceChildren(ink);
       title.classList.add('focus-completed');
-      await new Promise(resolve=>setTimeout(resolve,560));
+      title.scrollIntoView({block:'nearest'});
+      const [swipe]=ink.getAnimations();
+      if(swipe)await swipe.finished.catch(()=>{});
+      await new Promise(resolve=>setTimeout(resolve,swipe?260:950));
       title.classList.remove('focus-completed');
+      title.textContent=ink.textContent;
     }
     closeFocus();
     toast('Aufgabe abgeschlossen und Session gespeichert.');
@@ -296,6 +336,8 @@
     if(!overlay||overlay.hidden)return;
     const a=state?.active_timer;
     if(!a){if(!focusBusy)closeFocus();return}
+    $p('#marker-sound').hidden=!openExamTask(a)||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $p('#marker-sound span').textContent=StudyI18n.language==='de'?'Stiftgeräusch':'Marker sound';
     const task=a.task_id?state.tasks.find(t=>t.id===a.task_id):null;
     if(draftTask!==a.task_id){draftTask=a.task_id;draftNote=task?.resume_note||''}
     $p('#productivity-focus-title').textContent=task?.title||a.title||'Freie Lerneinheit';

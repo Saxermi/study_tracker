@@ -128,10 +128,15 @@ li:nth-child(even).marked .ink {
 @media (prefers-reduced-motion: no-preference) {
   .wall-line.pressing, .paper-board button:active { transform: translateY(1px); }
   .wall-line.just-added { animation: paper-press .32s ease-out; }
-  #productivity-focus-title.focus-completed {
-    background-image:linear-gradient(#8bdd9899,#8bdd9899),linear-gradient(transparent 48%,currentColor 48% 53%,transparent 53%);
+  #productivity-focus-title.focus-completed > span {
+    box-decoration-break:clone;
+    -webkit-box-decoration-break:clone;
+    padding-inline:4px;
+    background-image:
+      linear-gradient(178deg,transparent 46%,#234538 48% 53%,transparent 55%),
+      linear-gradient(177deg,transparent 14%,#bcef6377 16%,#cef969cf 23% 68%,#b6ef6799 72% 78%,transparent 80%);
     background-repeat:no-repeat;
-    animation:swipe-ink .38s cubic-bezier(.22,.64,.28,1) both;
+    animation:focus-marker .98s cubic-bezier(.32,.06,.24,1) both;
   }
   .wall-line.just-marked .ink { animation: swipe-ink .38s cubic-bezier(.22,.64,.28,1); }
 }
@@ -333,3 +338,11 @@ li:nth-child(even).marked .ink {
 .overview-slip .paper-board { display:block; background:none; box-shadow:none; padding:12px 6px; }
 .overview-slip .day-slip { position:static; }
 #page-overview .paper-board .note-focus { justify-self:start; font:600 14px system-ui; padding:4px 10px; border:1px solid var(--rule); }
+
+@keyframes focus-marker {
+  from { background-size:0% 100%,0% 100%; }
+  to { background-size:98% 100%,100% 100%; }
+}
+#marker-sound { font-size:13px; cursor:pointer; }
+.attempt-history summary { cursor:pointer; padding:10px 0; font-weight:600; }
+.saved-line { display:flex; flex:1; min-width:0; align-items:center; }

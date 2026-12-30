@@ -257,7 +257,7 @@ window.StudyWall = (() => {
       ${daily?`<small class="slip-source" style="--subject:${row.context.color}">${h(source)}</small>`:''}
       <div class="number-tools">
         ${control(done?'retry':'mark',id,`<span class="wall-tick">${done?'✓':''}</span>`,check+' · '+name)}
-        ${control('reveal',id,ink,tr('Aufgabe ansehen','View task')+' · '+name)}
+        ${control('reveal',id,ink+(done&&!project?' ↗':''),(done&&!project?tr('Versuche ansehen','View attempts'):tr('Aufgabe ansehen','View task'))+' · '+name)}
         ${daily?control('up',id,'↑',tr('Nach oben','Move up')+' · '+name,pos===0)+
           control('down',id,'↓',tr('Nach unten','Move down')+' · '+name,pos===ids.length-1):''}
         ${control(pos<0?'add':'remove',id,pos<0?'+':'−',add+' · '+name)}
@@ -274,7 +274,11 @@ window.StudyWall = (() => {
     const status = done ? (row.project?tr('Erledigt','Done'):tr('Geübt','Practiced')) : practiced ? tr('Wieder offen','Open again') :
       partial ? tr('Teilweise geübt','Partly practiced') : tr('Offen','Open');
     const add = pos<0 ? tr('Auf den Tageszettel','Add to day note') : tr('Vom Tageszettel nehmen','Remove from day note');
-    const titleButton = `<button type="button" class="wall-title" data-wall="${action}" data-key="${h(id)}"
+    const titleButton = done&&!row.project ?
+      '<span class="saved-line">'+control('retry',id,'✓',label+' — '+description)+
+      `<button type="button" class="wall-title" data-wall="reveal" data-key="${h(id)}">
+        <span><span class="ink">${h(title)}</span><small>${tr('Versuche ansehen','View attempts')} ↗</small></span></button></span>` :
+      `<button type="button" class="wall-title" data-wall="${action}" data-key="${h(id)}"
         title="${label}" aria-label="${h(description)} — ${status}. ${label}">
         <span class="wall-tick" aria-hidden="true">${done?'✓':''}</span>
         <span><span class="ink">${h(title)}</span>${!done&&(practiced||partial)?`<small>${status}</small>`:''}</span>
@@ -499,8 +503,11 @@ window.StudyWall = (() => {
     }
     if(action==='reveal'){
       const [eid,tid]=JSON.parse(key);
-      const row=state.exams.find(e=>e.id===eid)?.wall_rows.find(r=>r.id===tid);
+      const exam=state.exams.find(e=>e.id===eid);
+      const row=exam?.wall_rows.find(r=>r.id===tid);
       if(!row)return;
+      if(exam.kind!=='project'&&row.members.every(id=>exam.items.find(i=>i.task_id===id)?.done))
+        return ExamHistory.showRow(eid,tid);
       const task=taskById(tid);
       const details=[...new Set([tid,...row.members])].map(id=>{
         const t=taskById(id);

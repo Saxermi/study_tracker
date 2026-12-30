@@ -51,12 +51,13 @@ window.ExamHistory = (() => {
 
   function fields(){
     return {outcome:tr('Ergebnis','Outcome'),difficulty:tr('Schwierigkeit','Difficulty'),
-      help_total:tr('Hilfe','Help'),help_chatgpt:'ChatGPT',issues:tr('Probleme','Issues'),
+      help_total:tr('Hilfe','Help'),help_chatgpt:'ChatGPT',issue:tr('Hauptproblem','Main issue'),issues:tr('Probleme','Issues'),
       chatgpt_interventions:tr('Hilfsarten','Help types'),strength:tr('Stärke','Strength'),
       weakness:tr('Schwäche','Weakness'),skill_gap:tr('Lernlücke','Skill gap'),next_action:tr('Nächster Schritt','Next step')};
   }
   function format(k,v){
     if(v==null)return '—';
+    if(k==='issue')return assessmentLabel(k,v);
     if(k==='issues')return v.map(x=>assessmentLabel('issue',x)).join(', ');
     if(Array.isArray(v))return v.join(', ');
     return typeof v==='number'||k==='outcome'?assessmentLabel(k,v):v;
@@ -66,13 +67,13 @@ window.ExamHistory = (() => {
     const d=b-a;
     return `${d>0?'+':''}${d}<span class="delta" aria-hidden="true"><i style="margin-left:${50+Math.min(0,d)*10}%;width:${Math.abs(d)*10}%"></i></span>`;
   }
-  function table(before,after){
+  function table(before,after,single=false){
     return ['self','gpt'].map(key=>{
       const a=before[key], b=after?.[key];
       if(!a&&!b)return '';
       const rows=Object.entries(fields()).filter(([k])=>a?.[k]!=null||b?.[k]!=null);
       return `<h4>${key==='self'?tr('Selbst','Self'):'GPT'}</h4><table>
-        <thead><tr><th></th><th>${tr('Damals','Then')}</th>${after?`<th>${tr('Jetzt','Now')}</th><th>Δ</th>`:''}</tr></thead>
+        <thead><tr><th></th><th>${single?tr('Bewertung','Rating'):tr('Damals','Then')}</th>${after?`<th>${tr('Jetzt','Now')}</th><th>Δ</th>`:''}</tr></thead>
         <tbody>${rows.map(([k,name])=>`<tr><th>${name}</th><td>${h(format(k,a?.[k]))}</td>
           ${after?`<td>${h(format(k,b?.[k]))}</td><td>${difference(a?.[k],b?.[k])}</td>`:''}</tr>`).join('')}</tbody></table>`;
     }).join('');
@@ -123,5 +124,21 @@ window.ExamHistory = (() => {
     modalOpen('comparison',tr('Damals und jetzt','Then and now'),taskById(taskId).title+' · '+stamp(a.at),
       `<div class="modal-form">${comparison(a)}</div>`);
   }
-  return {indexAttempts,picker,preview,saved,comparison,graph};
+  function showRow(examId,taskId){
+    const exam=state.exams.find(e=>e.id===examId);
+    const row=exam?.wall_rows.find(r=>r.id===taskId);
+    if(!row||exam.kind==='project')return;
+    const items=new Map(exam.items.map(i=>[i.task_id,i]));
+    const entries=row.members.flatMap(id=>items.get(id).attempts.map((a,index)=>({a,id,index})));
+    entries.sort((x,y)=>y.a.at.localeCompare(x.a.at)||y.index-x.index);
+    const history=entries.map(({a,id,index},n)=>`<details ${n?'':'open'}>
+      <summary>${h(taskById(id).title)} · #${index+1} · ${h(stamp(a.at))}</summary>
+      ${table(a,null,true)||`<p>${tr('Ohne Bewertung','No rating')}</p>`}
+      ${a.baseline?`<details><summary>${tr('Vergleich','Comparison')}</summary>${comparison(a)}</details>`:''}
+      </details>`).join('');
+    modalOpen('attempts',tr('Gespeicherte Versuche','Saved attempts'),exam.title,
+      `<div class="modal-form attempt-history">${history}<p>${h(taskById(taskId).description||'')}</p></div>`);
+    document.querySelector('#modal-close').focus();
+  }
+  return {indexAttempts,picker,preview,saved,comparison,graph,showRow};
 })();

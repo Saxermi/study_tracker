@@ -122,7 +122,9 @@ def exercise(page, url):
     if out:
         page.wait_for_selector('#toast.show',state='detached')
         page.screenshot(path=Path(out)/'overview.png',full_page=True)
-    page.click('#productivity-focus-reopen')
+    page.click('.focus-paper')
+    expect(finish).to_be_visible()
+    assert page.evaluate('state.sessions.length')==0
     page.click('[data-productivity-timer-action=stop]')
     expect(page.locator('.focus-paper')).to_have_count(0)
     assert page.evaluate('state.sessions.filter(s=>s.exam_task_id).length')==1
@@ -131,10 +133,42 @@ def exercise(page, url):
     page.wait_for_timeout(1200)
     if out:
         page.wait_for_selector('#toast.show',state='detached')
+    expect(page.locator('#marker-sound input')).not_to_be_checked()
+    page.check('#marker-sound input')
+    if out:
         page.screenshot(path=Path(out)/'focus-ready.png')
-    finish.evaluate('(b)=>{b.click();b.click()}')
-    expect(page.locator('#productivity-focus-title.focus-completed')).to_be_visible()
+    page.evaluate("""()=>{
+      window.framesSeen=[];
+      const start=AudioBufferSourceNode.prototype.start;
+      window.markerStarts=0;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        window.markerStarts++;
+        return start.apply(this,args);
+      };
+      function sample(t){
+        const ink=document.querySelector('#productivity-focus-title.focus-completed span');
+        if(document.querySelector('#review-form'))return;
+        if(ink){
+          const rect=ink.getBoundingClientRect(),style=getComputedStyle(ink);
+          framesSeen.push([t,parseFloat(style.backgroundSize),
+            document.elementFromPoint(rect.x+8,rect.y+rect.height/2)===ink,
+            style.backgroundImage.includes('linear-gradient')]);
+        }
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    }""")
+    finish.dblclick()
+    expect(page.locator('#productivity-focus-title.focus-completed span')).to_be_visible()
+    page.wait_for_timeout(470)
+    if out:
+        page.screenshot(path=Path(out)/'focus-swipe.png')
     expect(page.locator('#review-json')).to_have_value('')
+    samples=page.evaluate('framesSeen')
+    assert samples[-1][0]-samples[0][0]>=650 and all(f[2] and f[3] for f in samples)
+    assert samples[0][1]<20 and samples[-1][1]>95 and any(20<f[1]<90 for f in samples)
+    print('Marker audio starts:',page.evaluate('markerStarts'))
+    print('Visible marker ms:',samples[-1][0]-samples[0][0])
     if out:
         page.wait_for_selector('#toast.show',state='detached')
         page.screenshot(path=Path(out)/'focus-review.png')
@@ -143,15 +177,37 @@ def exercise(page, url):
     attempts='state.exams[0].items.find(i=>i.task_id==='+json.dumps(json.loads(ref)[1])+').attempts'
     assert len(page.evaluate(attempts))==2
     assert page.evaluate('state.sessions.filter(s=>s.exam_task_id).length')==2
+    def history(selector):
+        page.click(selector)
+        expect(page.locator('#modal-content')).to_contain_text('Prior marker')
+        expect(page.locator('#review-form')).to_have_count(0)
+        if out and selector.startswith('.overview-slip'):
+            page.screenshot(path=Path(out)/'attempt-history.png')
+        page.click('#modal-close')
+        assert len(page.evaluate(attempts))==2
+    history('.overview-slip [data-wall=reveal]')
+    nav('board')
+    history('#page-board [data-space=history][data-ref=\''+ref+'\']')
+    nav('exams')
+    history('#page-exams .day-slip [data-wall=reveal]')
+    history('#page-exams .paper-sheet [data-wall=reveal][data-key=\''+ref+'\']')
+    page.click('[data-wall=details]')
+    history('#page-exams .day-slip [data-wall=reveal]')
+    page.click('[data-wall=numbers]')
+    nav('overview')
     page.click('.overview-slip [data-wall=retry]')
     page.click('.topbar .lang-toggle')
     page.emulate_media(reduced_motion='reduce')
     page.click('[data-space=focus]')
     expect(finish).to_contain_text('Aufgabe')
     page.wait_for_timeout(1200)
+    expect(page.locator('#marker-sound')).to_be_hidden()
+    page.evaluate('window.framesSeen=[]')
+    page.evaluate("document.addEventListener('animationstart',e=>framesSeen.push(e.animationName))")
     finish.click()
     expect(page.locator('#review-form')).not_to_contain_text('Prior marker')
     expect(page.locator('#review-json')).to_have_value('')
+    assert 'focus-marker' not in page.evaluate('framesSeen')
     page.select_option('#review-form .baseline-choice select',index=1)
     page.fill('#review-json','{"outcome":"correct","difficulty":3}')
     save('#review-save-gpt')
