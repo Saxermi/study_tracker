@@ -145,6 +145,23 @@ class ExamTest(unittest.TestCase):
             result = self.api('/api/timer/stop', dict(exam_time=False, exam_id='ignored'))
         return result['state']['sessions'][-1]
 
+    def test_resume_note_is_scoped_to_active_exam_and_restored(self):
+        self.api('/api/tasks/'+self.tid, {'resume_note':'Semester'}, 'PATCH')
+        self.change('select')
+        self.change('attempt', gpt={'outcome':'correct'})
+        before=self.change('retry')
+        self.api('/api/timer/start', dict(subject_id='mathe', exam_time=True,
+                 exam_id=self.eid, exam_task_id=self.tid))
+        with self.assertRaises(server.ClientError):
+            self.api('/api/exams', dict(action='resume-note',exam_id=self.eid,task_id='wrong',resume_note='X'))
+        state=self.change('resume-note', resume_note='Part B')
+        self.assertEqual(state['exams'][0]['items'],before['exams'][0]['items'])
+        self.assertEqual(state['sessions'],[])
+        self.assertEqual(server.task(state,self.tid)['resume_note'],'Semester')
+        backup=server.validate_backup(server.load_profile(self.user))
+        self.assertEqual(backup['exams'][0]['resume_notes'],{self.tid:'Part B'})
+        self.assertEqual(self.change('resume-note', resume_note='')['exams'][0]['resume_notes'],{})
+
     def test_exam_timer_repeated_and_identical_titles(self):
         self.api('/api/tasks/'+self.tid, {'status':'done'}, 'PATCH')
         self.change('select')
