@@ -486,6 +486,8 @@ window.StudyWall = (() => {
   async function change(target,action,key,label) {
     const host=target.closest('.study-wall');
     const daily=!!target.closest('.day-slip');
+    const overview=host.classList.contains('overview-slip');
+    const rowIndex=daily&&action==='remove'?[...host.querySelectorAll('.day-slip li')].indexOf(target.closest('li')):-1;
     if(saving)return;
     if(action==='numbers'||action==='details'){
       compact=action==='numbers';
@@ -564,9 +566,9 @@ window.StudyWall = (() => {
       line?.classList.remove('pressing');
       if(!result)return;
     }
-    if(host.classList.contains('overview-slip'))return;
-    const next=root.querySelector('.study-wall');
+    const next=overview?document.querySelector('#page-overview .overview-slip'):root.querySelector('.study-wall');
     if(!next||next.dataset.examId!==host.dataset.examId)return;
+    if(daily&&(!next.closest('.page.visible')||next.dataset.day!==host.dataset.day))return;
     const buttons=[...next.querySelectorAll('[data-wall]')];
     if(action==='mark'||action==='add'){
       for(const b of buttons.filter(b=>b.dataset.key===key&&b.classList.contains('wall-title'))){
@@ -574,10 +576,17 @@ window.StudyWall = (() => {
       }
     }
     const same=buttons.filter(b=>b.dataset.key===key && !!b.closest('.day-slip')===daily);
-    const focus=(action==='suggest'&&next.querySelector('[data-wall=suggest]')) || same.find(b=>b.dataset.wall===action&&!b.disabled) ||
-      same.find(b=>b.dataset.wall===({mark:'retry',retry:'mark',add:'remove',remove:'add'})[action]) ||
+    // Removal leaves a copy on the wall. Keep keyboard navigation inside the note.
+    let neighbor;
+    if(rowIndex>=0){
+      const remaining=next.querySelectorAll('.day-slip [data-wall=remove]');
+      neighbor=remaining[Math.min(rowIndex,remaining.length-1)]||next.querySelector('.day-slip h2 button');
+    }
+    const focus=neighbor||(action==='suggest'&&next.querySelector('[data-wall=suggest]')) || same.find(b=>b.dataset.wall===action&&!b.disabled) ||
+      same.find(b=>b.dataset.wall===({mark:'retry',retry:'mark',up:'down',down:'up',add:'remove',remove:'add'})[action]) ||
       same[0] || buttons.find(b=>b.dataset.key===key) || next.querySelector('[data-wall=today]');
     focus?.focus({preventScroll:true});
+    if(overview)return;
     next.querySelector('.wall-live').textContent=action==='suggest'?next.querySelector('.wall-pick')?.innerText:action==='mark'?tr('Versuch gespeichert','Attempt saved'):
       action==='retry'?tr('Wieder offen','Open again'):tr('Aktualisiert','Updated');
   }
