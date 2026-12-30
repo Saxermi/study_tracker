@@ -66,8 +66,19 @@ def exercise(page, url):
     for _ in range(8):
         save('.paper-sheet li:not(.marked) [data-wall=mark]')
     save('.paper-sheet li:not(.marked) [data-wall=add]')
-    # Navigate via the regular sidebar.
+    # Follow the same task to the end of the note and remove its neighbour.
+    save('.paper-sheet li:not(.marked) [data-wall=add]')
     nav('overview')
+    slip=page.locator('.overview-slip')
+    first=slip.locator('[data-wall=down]').first
+    task=first.get_attribute('data-key')
+    first.press('Enter')
+    moved=slip.locator('[data-wall=up]').last
+    expect(moved).to_have_attribute('data-key',task)
+    expect(moved).to_be_focused()
+    slip.locator('[data-wall=remove]').first.press('Enter')
+    expect(slip.locator('[data-wall=remove]')).to_have_count(1)
+    expect(slip.locator('[data-wall=remove]')).to_be_focused()
     page.click('[data-space=planner]')
     expect(page.locator('.pc-grid').first).to_be_visible()
     page.click('[data-phase=course][data-sid=mathe]')
@@ -86,10 +97,12 @@ def exercise(page, url):
     if out:
         page.wait_for_selector('#toast.show',state='detached')
         page.screenshot(path=Path(out)/'daily-overview.png',full_page=True)
-    page.click('.overview-slip [data-wall=mark]')
+    page.press('.overview-slip [data-wall=mark]', 'Enter')
+    expect(page.locator('.overview-slip [data-wall=retry]')).to_be_focused()
     expect(page.locator('.overview-slip .marked')).to_have_count(1)
     page.click('.overview-slip [data-space=wall]')
-    save('.day-slip [data-wall=retry]')
+    page.press('#page-exams .day-slip [data-wall=retry]', 'Enter')
+    expect(page.locator('#page-exams .day-slip [data-wall=mark]')).to_be_focused()
     if out:
         page.wait_for_selector('#toast.show',state='detached')
         page.screenshot(path=Path(out)/'daily-wall.png')
@@ -110,7 +123,8 @@ def exercise(page, url):
     page.click('#timer-stop')
     expect(page.locator('.focus-paper')).to_have_count(0)
     assert page.evaluate('state.sessions.filter(s=>s.exam_task_id).length')==1
-    page.click('.overview-slip [data-wall=remove]')
+    page.press('.overview-slip [data-wall=remove]', 'Enter')
+    expect(page.locator('.overview-slip [data-space=wall]')).to_be_focused()
     expect(page.locator('.overview-slip li')).to_have_count(0)
     nav('exams')
     expect(page.locator('#page-exams .day-slip li')).to_have_count(0)
