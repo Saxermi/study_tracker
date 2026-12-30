@@ -128,6 +128,11 @@ li:nth-child(even).marked .ink {
 @media (prefers-reduced-motion: no-preference) {
   .wall-line.pressing, .paper-board button:active { transform: translateY(1px); }
   .wall-line.just-added { animation: paper-press .32s ease-out; }
+  #productivity-focus-title.focus-completed {
+    background-image:linear-gradient(#8bdd9899,#8bdd9899),linear-gradient(transparent 48%,currentColor 48% 53%,transparent 53%);
+    background-repeat:no-repeat;
+    animation:swipe-ink .38s cubic-bezier(.22,.64,.28,1) both;
+  }
   .wall-line.just-marked .ink { animation: swipe-ink .38s cubic-bezier(.22,.64,.28,1); }
 }
 @keyframes paper-press {

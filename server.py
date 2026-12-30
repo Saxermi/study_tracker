@@ -1245,6 +1245,26 @@ def record_exam_attempt(item, body, baseline=None):
     return attempt
 
 
+def finish_exam_timer(state, timer):
+    """Use wall grouping, but rate only the specific newly completed exercise."""
+    tid = timer["exam_task_id"]
+    exam_session_reference(state, timer, timer["subject_id"], True)
+    exam = next(e for e in state["exams"] if e["id"] == timer["exam_id"])
+    members = set(wall_rows(state, exam).get(tid, {}).get("members", [tid]))
+    if is_project(exam):
+        return change_exam(state, {"action": "project-complete", "exam_id": exam["id"], "task_id": tid})
+    pending = [item for item in exam["items"] if item["task_id"] in members
+               and item["selected"] and not item["done"]]
+    if not pending:
+        return {}
+    # A parent may represent only selected children. Never rate a closed parent.
+    target = next((i for i in pending if i["task_id"] == tid), pending[0])
+    for item in pending:
+        record_exam_attempt(item, {})
+    return {"focus_attempt": {"task_id": target["task_id"], "index": len(target["attempts"]) - 1,
+                              "at": target["attempts"][-1]["at"]}}
+
+
 def change_wall(state, exam, body):
     rows = wall_rows(state, exam)
     action = body["action"]
@@ -1521,6 +1541,19 @@ def change_exam(s, body):
             clean_wall_order(s)
     elif action == "retry":
         item["done"] = False
+    elif action == "rate-focus":
+        index = body.get("index")
+        if (is_project(exam) or not item["done"] or type(index) is not int or index < 0
+                or index != len(item["attempts"]) - 1):
+            err("Versuch hat sich geändert.", 409)
+        attempt = item["attempts"][index]
+        if attempt["at"] != body.get("at") or attempt["self"] or attempt["gpt"]:
+            err("Versuch hat sich geändert.", 409)
+        baseline = baseline_snapshot(s, t, body["compare"]) if body.get("compare") is not None else None
+        attempt.update(self=validate_exercise_review(body.get("self")), gpt=validate_exercise_review(body.get("gpt")))
+        if baseline and (attempt["self"] or attempt["gpt"]):
+            attempt["baseline"] = baseline
+        return {"attempt": attempt}
     elif action == "attempt":
         baseline = baseline_snapshot(s, t, body["compare"]) if body.get("compare") is not None else None
         return {"attempt": record_exam_attempt(item, body, baseline)}
@@ -1911,7 +1944,9 @@ def mutate(user_id, method, path, body):
             finish_task = body.get("complete_task", False)
             if not isinstance(finish_task, bool):
                 err("Aufgabenabschluss muss ein Wahrheitswert sein.")
-            if finish_task and (t.get("exam_time") or not t.get("task_id")):
+            if finish_task and t.get("exam_time") and t.get("exam_task_id"):
+                message.update(finish_exam_timer(s, t))
+            elif finish_task and not t.get("task_id"):
                 err("Zum Abschließen muss der Timer mit einer Aufgabe verknüpft sein.")
             begun = timestamp(t["first_started_at"])
             s["sessions"].append({"id": uid(), "subject_id": t["subject_id"], "task_id": t["task_id"],
@@ -1923,7 +1958,7 @@ def mutate(user_id, method, path, body):
                                   "exam_time": t.get("exam_time", False),
                                   **({k: t.get(k) for k in ("exam_id", "exam_task_id")} if t.get("exam_time") else {}),
                                   "source": "timer", "created_at": iso()})
-            if finish_task:
+            if finish_task and not t.get("exam_time"):
                 row = task(s, t["task_id"])
                 update_task_status(s, row, "done")
                 message["completed_task_id"] = row["id"]

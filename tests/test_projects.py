@@ -31,6 +31,18 @@ class ProjectTest(unittest.TestCase):
         return self.project('import', payload=dict(format='studytracker.tasks.v1', batch_id=batch,
                             tasks=[dict(subject_id='mathe', **r) for r in rows]))
 
+    def test_focus_completion_is_a_project_check_not_an_attempt(self):
+        tid=self.add([dict(external_id='a',title='Setup',project_day=1)])['state']['exams'][0]['items'][0]['task_id']
+        server.mutate(self.user,'POST','/api/timer/start',dict(subject_id='mathe',exam_time=True,
+                      exam_id=self.eid,exam_task_id=tid))
+        with patch.object(server,'now',return_value=server.now()+timedelta(seconds=60)):
+            result=server.mutate(self.user,'POST','/api/timer/stop',dict(complete_task=True))
+        item=result['state']['exams'][0]['items'][0]
+        self.assertTrue(item['project_completed_at'])
+        self.assertEqual(item['attempts'],[])
+        self.assertNotIn('focus_attempt',result)
+        self.assertEqual(result['state']['sessions'][0]['exam_task_id'],tid)
+
     def test_ready_tasks_ignore_block_order_and_follow_reopening(self):
         state = self.add([dict(external_id='a', title='Q3.3 Setup', project_day=1),
                           dict(external_id='b', title='Q3.4 Solve', depends_on=['a'], project_day=14),

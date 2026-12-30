@@ -279,6 +279,19 @@
     window.ExamPhase?.entry(root.querySelector(".exam-view-switch"));
     search();
   }
+  window.openExamAttempt=(examId,id,compare,focus)=>{
+      const t=taskById(id);
+      openTaskReview(id,{...t,practiceAttempt:true,exercise_review:null,exercise_review_gpt:null});
+      if(compare)document.querySelector('#review-form').dataset.compare=compare;
+      document.querySelector('#review-form').dataset.examId=examId;
+      document.querySelector('#review-form .modal-actions [type=submit]').textContent=tr('Versuch speichern','Save attempt');
+      document.querySelector('.modal-header h2').textContent=tr('Neuer Versuch','New attempt')+separator()+t.title;
+      if(focus){
+        const form=document.querySelector('#review-form');
+        form.dataset.focus=JSON.stringify({index:focus.index,at:focus.at});
+        form.querySelector('.modal-actions').insertAdjacentHTML('beforebegin',ExamHistory.picker(t,true,ExamHistory.indexAttempts(),false));
+      }
+  };
   window.renderExams=render;
   window.openPrep=(wall=false)=>{
     window.ExamPhase?.close();
@@ -424,12 +437,7 @@
     }
     else if(action==='attempt'){
       const compare=b.closest('.exam-row').querySelector('.baseline-choice select')?.value;
-      const t=taskById(id);
-      openTaskReview(id,{...t,practiceAttempt:true,exercise_review:null,exercise_review_gpt:null});
-      if(compare)document.querySelector('#review-form').dataset.compare=compare;
-      document.querySelector('#review-form').dataset.examId=current().id;
-      document.querySelector('#review-form .modal-actions [type=submit]').textContent=tr('Versuch speichern','Save attempt');
-      document.querySelector('.modal-header h2').textContent=tr('Neuer Versuch','New attempt')+separator()+t.title;
+      window.openExamAttempt(current().id,id,compare);
     }else {
       const result=await send(action,{task_id:id});
       if(result && action==='remove' && filter==='selected' && !current()?.items.some(item=>item.selected)){
