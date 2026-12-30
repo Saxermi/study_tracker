@@ -97,8 +97,8 @@ window.ExamSpace=(()=>{
     const exam=state.exams.find(e=>e.id===timer.exam_id);
     const task=timer.exam_task_id&&taskById(timer.exam_task_id);
     const mode=timer.mode==='paused'?tr('Unterbrochen','Paused'):timer.mode==='break'?tr('Pause','Break'):tr('Im Fokus','In focus');
-    return `<aside class="focus-paper"><div><small>${mode} · ${h(subject(timer.subject_id)?.name)}${exam?' / '+h(exam.title):''}</small>
-      <strong>${h(task?.title||timer.title||tr('Freies Lernen','Free study'))}</strong></div><time id="paper-clock"></time></aside>`;
+    return `<button type="button" class="focus-paper" data-space="resume-focus"><span><small>${mode} · ${h(subject(timer.subject_id)?.name)}${exam?' / '+h(exam.title):''}</small>
+      <strong>${h(task?.title||timer.title||tr('Freies Lernen','Free study'))}</strong></span><span><time id="paper-clock"></time><small>${tr('Fokus öffnen','Open focus')} ↗</small></span></button>`;
   }
   function achievements(){
     const main=rootTasks();
@@ -132,7 +132,7 @@ window.ExamSpace=(()=>{
     const e=r.context.exam;
     return `<article class="space-task" style="--tone:${h(subject(e.subject_id).color)}">
       <small>${h(e.title)} / ${h(r.group||tr('Ohne Woche','Unassigned'))}</small>
-      <strong>${h(r.title)}</strong>
+      ${r.done&&!r.project?`<button class="saved-review" data-space="history" data-ref="${h(r.id)}"><strong>${h(r.title)}</strong> · ${tr('Versuche','Attempts')} ↗</button>`:`<strong>${h(r.title)}</strong>`}
       <small data-exam-focus-seconds="${(examSeconds.get(r.id)||0)}">${tr('Fokuszeit','Focus time')} · ${fmt((examSeconds.get(r.id)||0))}</small>
       ${r.practiced&&!r.done?`<small>↻ ${tr('Wieder offen','Open again')}</small>`:''}
       <div><button data-space="${r.done?'retry':'mark'}" data-ref="${h(r.id)}">${r.done?tr('Wieder öffnen','Open again'):r.project?tr('Erledigen','Mark done'):tr('Als geübt markieren','Mark practiced')}</button>
@@ -206,6 +206,8 @@ window.ExamSpace=(()=>{
     const b=event.target.closest('[data-space]');
     if(!b)return;
     const action=b.dataset.space;
+    if(action==='resume-focus')return window.openProductivityFocus();
+    if(action==='history')return ExamHistory.showRow(...JSON.parse(b.dataset.ref));
     if(action==='planner')return ExamPhase.openLatest();
     if(action==='prep'||action==='wall')return openPrep(action==='wall');
     const [exam_id,task_id]=JSON.parse(b.dataset.ref);

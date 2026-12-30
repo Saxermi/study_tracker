@@ -155,6 +155,10 @@ Start focus from the Overview day note. The lined [focus note](screenshots/focus
 
 In [Focus Mode](screenshots/focus/focus-ready.png), **Save session only** logs time and leaves the task open. **Complete task + save session** also checks off the wall row. Project tasks need no rating. For an exercise, the [blank assessment](screenshots/focus/focus-review.png) rates the attempt just saved. Skipping keeps the attempt. For grouped parts, the review names the newly completed parent or the first newly completed part if the parent was not open. Choose a previous rating for comparison to see it only after saving.
 
+Click the running note to return to Focus Mode. After a successful completion the [marker swipe](screenshots/focus/focus-swipe.png) runs on the title before the form opens. Marker sound is opt-in for this page. Reduced motion skips both.
+
+Click a completed exercise number or title (↗) on the wall, board or day note to [read saved attempts](screenshots/focus/attempt-history.png). The checkmark or **Open again** starts a retry. Viewing history never starts one.
+
 **Blocks per subject** counts each scheduled block, including repeated subjects on one day. Choose the whole phase or a month with blocks. Subjects retain their own totals even when their abbreviations match. Events, milestones, deadlines and days off add no blocks.
 
 The [Accomplishments stacks](screenshots/focus/accomplishments.png) compare finished and open main exercises and project tasks across active exams and projects. Reopening moves an exercise back to open. Repeating it does not create extra cards. In semester mode, the stacks compare main tasks completed within the selected period with currently open main tasks.

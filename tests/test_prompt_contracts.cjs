@@ -128,3 +128,18 @@ test('every live wizard source in both languages emits typed instructions and ex
   assert.ok(text.includes(subject.id));
  }
 });
+
+for(const [scenario,pattern] of [
+ ['only verified after completion',/help_total=0, help_chatgpt=0, chatgpt_interventions=\[\]/],
+ ['help during solving',/Count hints, corrections.*concrete evidence|Zähle Hinweise, Korrekturen.*konkreten Belegen/],
+ ['accepted but suboptimal',/outcome=correct.*suboptimal.*next_action/],
+ ['unclear evidence',/unclear, use null|unklar, setze .* auf null/]
+])test('Independence rubric: '+scenario,()=>{
+ for(const lang of ['de','en']){
+  const markdown=get('prompts/exercise-review'+(lang==='de'?'.de':'')+'.md');
+  for(const text of [markdown,...[true,false].map(practiceAttempt=>review.buildReviewPrompt({practiceAttempt},lang))]){
+   assert.match(text,pattern);
+   assert.doesNotMatch(text,/answer check=1|Ergebniskontrolle=1/);
+  }
+ }
+});
