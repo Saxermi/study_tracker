@@ -2317,7 +2317,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
-            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/phase.js", "/phase.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
+            elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/phase.js", "/phase.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg", "/favicon-modern.svg", "/favicon-folio.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]
             else:

@@ -387,16 +387,19 @@ const patterns = [
  [/^([0-9]+) Aufgaben importiert, ([0-9]+) Duplikate übersprungen\.$/,n=>`${n[1]} tasks imported, ${n[2]} duplicates skipped.`],
 ];
 const textState=new WeakMap(), attrState=new WeakMap();
+const FAVICONS={legacy:'/favicon.svg',modern:'/favicon-modern.svg',folio:'/favicon-folio.svg'};
 let language=localStorage.getItem('studytracker.language')==='en'?'en':'de';
 let theme=localStorage.getItem('studytracker.theme')==='dark'?'dark':'light';
 let updating=false, queued=false, observer=null;
 function translate(value){const clean=value.trim();if(!clean)return value;const exact=TRANSLATIONS[clean];const match=exact===undefined?patterns.map(([re,fn])=>{const m=clean.match(re);return m?fn(m):undefined}).find(v=>v!==undefined):exact;
  if(match===undefined)return value;const begin=value.match(/^\s*/)?.[0]||'';const end=value.match(/\s*$/)?.[0]||'';return begin+match+end}
 function skip(el){return !!el?.closest('script,style,code,pre,[data-no-translate],.subject-symbol,.task-card h3,.today-task-body h3,.user-circle,.user-pill strong,.sidebar-subject,.subject-card h3,.preview-main strong,.tag-item,.tag-select,.legend-line span,.modal-tag-list button')}
+function updateFavicon(){const design=document.documentElement.dataset.design;const href=FAVICONS[design]||FAVICONS.folio;const link=document.querySelector('link[rel="icon"]');if(link&&link.getAttribute('href')!==href)link.setAttribute('href',href)}
 function apply(){if(updating||document.hidden)return;updating=true;try{
  document.documentElement.lang=language;
  document.documentElement.dataset.theme=theme;
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#151827':'#f7f8fc');
+ updateFavicon();
  document.querySelectorAll('.lang-toggle').forEach(b=>{const value=language==='de'?'EN':'DE';if(b.textContent!==value)b.textContent=value;const label=language==='de'?'Switch to English':'Zu Deutsch wechseln';if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label)});
  document.querySelectorAll('.theme-toggle').forEach(b=>{const value=theme==='dark'?'☀':'☾';if(b.textContent!==value)b.textContent=value;const label=theme==='dark'?'Light mode / Heller Modus':'Dark mode / Dunkler Modus';if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label)});
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;
@@ -411,7 +414,7 @@ function schedule(){if(queued||document.hidden)return;queued=true;requestAnimati
 function setLanguage(value){language=value==='en'?'en':'de';localStorage.setItem('studytracker.language',language);if(typeof window.renderAll==='function')window.renderAll();schedule();const today=document.getElementById('today');if(today)today.textContent=new Date().toLocaleDateString(language==='en'?'en-GB':'de-CH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 function setTheme(value){theme=value==='dark'?'dark':'light';localStorage.setItem('studytracker.theme',theme);schedule()}
 function bind(){document.querySelectorAll('.lang-toggle').forEach(b=>b.addEventListener('click',()=>setLanguage(language==='de'?'en':'de')));document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark')));observer=new MutationObserver(records=>{if(records.some(r=>!skip(r.target.nodeType===1?r.target:r.target.parentElement)))schedule()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});schedule()}
-window.StudyI18n={separator:()=>document.documentElement.dataset.design==='folio'?' — ':' · ',bind,apply,schedule,setLanguage,setTheme,translate,locale:()=>language==='en'?'en-GB':'de-CH',get language(){return language},get theme(){return theme}};
+window.StudyI18n={separator:()=>document.documentElement.dataset.design==='folio'?' — ':' · ',bind,apply,schedule,setLanguage,setTheme,updateFavicon,translate,locale:()=>language==='en'?'en-GB':'de-CH',get language(){return language},get theme(){return theme}};
 })();
 
 // Like language and theme, appearance belongs to this browser.
@@ -424,8 +427,10 @@ window.StudyI18n={separator:()=>document.documentElement.dataset.design==='folio
    catch { /* Use the default when browser storage is disabled. */ }
    root.dataset.design = ['legacy', 'modern', 'folio'].includes(saved) ? saved : 'folio';
    choice.value = root.dataset.design || 'legacy';
+   StudyI18n.updateFavicon();
    choice.addEventListener('change', () => {
      root.dataset.design = choice.value;
+     StudyI18n.updateFavicon();
      document.getElementById('sidebar').classList.remove('open');
      StudyI18n.schedule();
      try { localStorage.setItem('studytracker.design', choice.value); }
