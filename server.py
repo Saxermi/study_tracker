@@ -2317,6 +2317,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.raw_response(200, body, mime, {"Content-Disposition": f'attachment; filename="{name}"'})
             if route.path in ("/", "/index.html"):
                 path, mime = STATIC / "index.html", "text/html; charset=utf-8"
+                auto = os.environ.get("STUDYTRACKER_AUTO_LOGIN", "").strip().lower()
+                if auto and not self.get_user():
+                    user = next((x for x in accounts()["users"] if x["username"] == auto and x.get("passwordless")), None)
+                    if user:
+                        _, token = sign_in(user["username"], None)
+                        return self.raw_response(200, path.read_bytes(), mime, {
+                            "Set-Cookie": f"studytracker_session={token}; HttpOnly; SameSite=Strict; Path=/"
+                        })
             elif route.path in ("/app.js", "/performance.js", "/app.css", "/folio.css", "/kalam.woff2", "/wall.css", "/wall.js", "/workspace.js", "/workspace.css", "/features.css", "/i18n.js", "/time_analysis.js", "/exercise_review_import.js", "/import_wizard.js", "/rich_feedback.js", "/feedback_insights.js", "/productivity.js", "/productivity.css", "/phase.js", "/phase.css", "/exams.js", "/exam_history.js", "/exams.css", "/weekly_planner.js", "/weekly_planner.css", "/favicon.svg"):
                 path = STATIC / route.path.lstrip("/")
                 mime = {".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}[path.suffix]

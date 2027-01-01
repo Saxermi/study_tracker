@@ -177,7 +177,12 @@ Datenspeicher separat setzen:
 
 ```bash
 STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
+
+# Oberfläche bereits angemeldet öffnen (nur für passwortlose Konten):
+STUDYTRACKER_AUTO_LOGIN="alex" ./start.sh
 ```
+
+`STUDYTRACKER_AUTO_LOGIN` erstellt beim Öffnen der App automatisch eine lokale Sitzung, aber nur wenn das genannte Konto existiert und die passwortlose Anmeldung aktiviert ist; sonst erscheint die normale Anmeldeseite.
 
 Windows PowerShell (Beispielpfad anpassen):
 

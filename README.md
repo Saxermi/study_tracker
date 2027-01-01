@@ -75,7 +75,12 @@ Optional launch settings (Linux/macOS):
 
 # Keep personal data outside the source checkout:
 STUDYTRACKER_DATA_DIR="$HOME/Nextcloud/private-study-data" ./start.sh
+
+# Open the UI already signed in (only works for passwordless accounts):
+STUDYTRACKER_AUTO_LOGIN="alex" ./start.sh
 ```
+
+`STUDYTRACKER_AUTO_LOGIN` automatically creates a local session when the app is opened, but only if the named account exists and has passwordless sign-in enabled; otherwise the normal login screen is shown.
 
 Windows PowerShell equivalents (replace the example path with your own private folder):
 
