@@ -200,7 +200,7 @@
       const id = selected[idx] || '';
       const options = candidates.concat((id&&!candidates.some(t=>t.id===id))?[state.tasks.find(t=>t.id===id)]:[]).filter(Boolean);
       return '<label>Priorität '+(idx+1)+'<select class="productivity-choice" aria-label="Priorität '+(idx+1)+'"><option value="">Keine Auswahl</option>'+
-        options.map(t=>'<option value="'+safe(t.id)+'" '+(id===t.id?'selected':'')+'>'+safe(t.title)+(t.status==='done'?' (erledigt)':'')+'</option>').join('')+
+        options.map(t=>'<option value="'+safe(t.id)+'" '+(id===t.id?'selected':'')+'>'+safe(t.title)+(t.status==='done'?(StudyI18n.language==='en'?' (done)':' (erledigt)'):'')+'</option>').join('')+
         '</select></label>';
     }).join('');
     $p('#productivity-capacity').value=plan.capacity_minutes??'';

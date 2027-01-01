@@ -37,7 +37,7 @@
     return subjectWeekStats(state.subjects,state.sessions,week,stateForWeek(week).subject_minutes||{},state.active_timer?.exam_time?null:state.active_timer);
   }
   const budgetPercent=r=>r.target?Math.min(100,Math.round(r.seconds/(r.target*60)*100)):0;
-  const dayLabels=['Mo','Di','Mi','Do','Fr','Sa','So'];
+  const dayLabels=()=>StudyI18n?.language==='en'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:['Mo','Di','Mi','Do','Fr','Sa','So'];
   const dateLabel=day=>midday(day).toLocaleDateString(StudyI18n?.language==='en'?'en-GB':'de-CH',{day:'2-digit',month:'short'});
   const zoneFormatters=new Map();
   function currentAtZone(zone,when=new Date()){
@@ -109,7 +109,7 @@
       '<div class="weekly-days">'+days.map((day,i)=>{
         const planned=(plan.days?.[day]||[]).map(id=>state.tasks.find(t=>t.id===id)).filter(Boolean);
         const events=lectures.filter(l=>lectureOccurs(l,day)).sort((a,b)=>a.start_time.localeCompare(b.start_time));
-        return '<section class="panel weekly-day"><div class="weekly-day-head"><h3>'+dayLabels[i]+' <small>'+h(dateLabel(day))+'</small></h3><span class="inside-hint">'+planned.length+' Aufgaben</span></div>'+
+        return '<section class="panel weekly-day"><div class="weekly-day-head"><h3>'+dayLabels()[i]+' <small>'+h(dateLabel(day))+'</small></h3><span class="inside-hint">'+planned.length+' Aufgaben</span></div>'+
           '<div class="weekly-day-events">'+events.map(l=>'<div class="weekly-lecture"><strong>'+h(l.start_time)+'–'+h(l.end_time)+' · '+h(l.title)+'</strong><small>'+h(state.subjects.find(x=>x.id===l.subject_id)?.name||'')+'</small>'+
           (l.attendance?.[day]?'<span class="weekly-status">'+h(({attended:'Besucht',missed:'Nicht besucht',excused:'Entschuldigt'})[l.attendance[day]])+'</span>':'')+
           (lecturePassed(l,day)?'<details class="weekly-lecture-confirm"><summary>Anwesenheit '+(l.attendance?.[day]?'ändern':'bestätigen')+'</summary><div class="weekly-attendance-actions">'+
@@ -120,12 +120,12 @@
       '<section class="panel weekly-lecture-settings"><h3>Wiederkehrende Vorlesungen</h3><p class="inside-hint">Einmal eintragen: Die Vorlesung erscheint an jedem passenden Wochentag ab Startdatum. Keine Kalenderberechtigung erforderlich.</p>'+
       '<form id="weekly-lecture-form" class="weekly-lecture-form"><label>Titel<input name="title" maxlength="140" placeholder="Analysis II" required></label>'+
       '<label>Fach<select name="subject_id" required>'+lectureOptions+'</select></label>'+
-      '<label>Wochentag<select name="weekday">'+dayLabels.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')+'</select></label>'+
+      '<label>Wochentag<select name="weekday">'+dayLabels().map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')+'</select></label>'+
       '<label>Beginn<input name="start_time" type="time" value="10:00" required></label><label>Ende<input name="end_time" type="time" value="11:30" required></label>'+
       '<label>Ab<input name="first_date" type="date" value="'+h(chosenWeek)+'" required></label>'+
       '<label>Bis (optional)<input name="last_date" type="date"></label>'+
       '<button type="submit" class="btn primary">Vorlesung speichern</button></form>'+
-      '<div class="weekly-lecture-list">'+lectures.map(l=>'<div class="weekly-lecture-row"><div><strong>'+h(l.title)+'</strong><small>'+dayLabels[l.weekday]+' · '+h(l.start_time)+'–'+h(l.end_time)+' · '+h(l.first_date)+(l.last_date?' bis '+h(l.last_date):'')+'</small></div><button class="btn outline" type="button" data-lecture-delete="'+h(l.id)+'">Löschen</button></div>').join('')+'</div></section>';
+      '<div class="weekly-lecture-list">'+lectures.map(l=>'<div class="weekly-lecture-row"><div><strong>'+h(l.title)+'</strong><small>'+dayLabels()[l.weekday]+' · '+h(l.start_time)+'–'+h(l.end_time)+' · '+h(l.first_date)+(l.last_date?(StudyI18n.language==='en'?' until ':' bis ')+h(l.last_date):'')+'</small></div><button class="btn outline" type="button" data-lecture-delete="'+h(l.id)+'">Löschen</button></div>').join('')+'</div></section>';
     renderAttendance();
   }
   function renderTodayStudyTime(){
@@ -189,7 +189,7 @@
         await patchWeek(plan);return;
       }
       if(el.hasAttribute('data-lecture-delete')){
-        if(!confirm('Diese wiederkehrende Vorlesung und ihre Anwesenheitseinträge löschen?'))return;
+        if(!confirm(StudyI18n.language==='en'?'Delete this recurring lecture and all its attendance records?':'Diese wiederkehrende Vorlesung und ihre Anwesenheitseinträge löschen?'))return;
         await mutate('/api/productivity/lectures/'+el.dataset.lectureDelete,'DELETE',{});return;
       }
     });
@@ -307,7 +307,7 @@
       const sub=subjects.find(s=>s.id===t.subject_id);
       const used=secondsByTask(t.id);
       return '<article class="panel accomplishment-card"><div class="accomplishment-check">✓</div><div><strong>'+h(t.title)+'</strong><div class="accomplishment-meta">'+h(sub?.name||'')+StudyI18n.separator()+h(localDate(new Date(t.completed_at)))+
-        (goals.has(t.id)?StudyI18n.separator()+'Wochenziel erreicht':'')+(used>0?StudyI18n.separator()+Math.round(used/60)+' min Fokus':'')+'</div></div></article>';
+        (goals.has(t.id)?StudyI18n.separator()+(StudyI18n.language==='en'?'Weekly outcome achieved':'Wochenziel erreicht'):'')+(used>0?StudyI18n.separator()+Math.round(used/60)+(StudyI18n.language==='en'?' min focus':' min Fokus'):'')+'</div></div></article>';
     }).join('');
     const pile=window.ExamSpace?.stacks?.(visible.filter(t=>!t.parent_id).length,state.tasks.filter(t=>!t.parent_id&&t.status!=='done').length)||'';
     root.innerHTML=accomplishmentsEffort(week)+
