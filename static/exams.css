@@ -13,10 +13,23 @@
   background: var(--surface);
   border: 1px solid var(--muted);
   padding: 10px;
+  height: 42px;
   min-height: 42px;
   border-radius: 9px;
   min-width: 0;
   max-width: 100%;
+}
+#page-exams select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%2352676b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 12px 8px !important;
+}
+[data-theme="dark"] #page-exams select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23b1c6cb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
 }
 .exam-form,.exam-tools,.exam-tabs,.exam-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .exam-actions { margin: 0; align-items: center; }
