@@ -13,7 +13,10 @@
   const minute = 60000;
   const milliseconds = value => value ? new Date(value).getTime() : NaN;
   const valid = (start, end) => Number.isFinite(start) && Number.isFinite(end) && end > start;
-  const startOfHour = ms => {const d = new Date(ms); d.setMinutes(0, 0, 0); return d.getTime()};
+  // Local setters choose the earlier instant for an ambiguous fall-back hour.
+  // Remove the clock's sub-hour components from the original timestamp instead,
+  // so the two occurrences of (for example) 02:00 remain distinct instants.
+  const startOfHour = ms => {const d = new Date(ms); return ms - d.getMinutes()*60000 - d.getSeconds()*1000 - d.getMilliseconds()};
   const mondayKey = ms => {const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return [d.getFullYear(), d.getMonth(), d.getDate()].join('-')};
 
   function subtractBreaks(begin, end, breaks) {
