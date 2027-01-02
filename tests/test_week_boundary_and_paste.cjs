@@ -224,3 +224,15 @@ test('paste controls are part of the shared import panel and existing upload rem
  assert.match(app,/openProductivityFocus/);
  assert.match(app,/renderAccomplishments/);
 });
+
+test('focus heatmaps retain both occurrences of the repeated DST fall-back hour',()=>{
+ const now=ms('2026-10-25T04:00:00+01:00');
+ const fold={focus_intervals:[{started_at:'2026-10-25T02:30:00+01:00',ended_at:'2026-10-25T03:30:00+01:00'}]};
+ const both={focus_intervals:[{started_at:'2026-10-25T02:30:00+02:00',ended_at:'2026-10-25T02:30:00+01:00'}]};
+ for(const session of [fold,both]) for(const view of ['today','24','48','week-average']){
+  assert.equal(StudyTime.accumulate([session],view,now).totalSeconds,3600,view);
+ }
+ const today=StudyTime.accumulate([fold],'today',now);
+ assert.equal(today.totals[2],1800);assert.equal(today.totals[3],1800);
+ assert.deepEqual(StudyTime.accumulate([both],'24',now).totals.filter(Boolean),[1800,1800]);
+});
